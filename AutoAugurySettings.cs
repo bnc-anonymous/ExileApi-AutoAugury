@@ -245,9 +245,11 @@ public class DisplaySettings
 
     /// <summary>
     /// Whether, at the boss's Cauldron, the Fates to invoke are framed in the collection with the order to place them
-    /// in, and the advice's value is written under the invocation slots. See InvocationAdvisor.
+    /// in, and the advice's value is written under the invocation slots. See InvocationAdvisor. Labelled "Show card
+    /// order on bosses" since 2026-11-22 (the user; "Show invocation advice" before); the property keeps its name, the
+    /// saved settings' key.
     /// </summary>
-    [Menu("Show invocation advice")]
+    [Menu("Show card order on bosses")]
     public ToggleNode ShowInvocationAdvice { get; set; } = new(true);
 
     /// <summary>
