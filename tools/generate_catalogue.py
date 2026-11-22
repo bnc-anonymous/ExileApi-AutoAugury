@@ -183,22 +183,6 @@ def main():
     w('internal static class AuguryCatalogue')
     w('{')
 
-    def constant(name, value):
-        line = '    public const string %s = %s;' % (name, literal(value))
-
-        if len(line) <= 120:
-            w(line)
-        else:
-            w('    public const string %s =' % name)
-            w('        %s;' % literal(value))
-
-    w('    /// <summary>When the client\'s tables were exported: regenerate after a patch that changes them.</summary>')
-    constant('ExportedAt', export.get('exported', '?'))
-    w('')
-    w('    /// <summary>The dat-schema the export was decoded with.</summary>')
-    constant('Schema', export.get('schema', '?'))
-    w('')
-
     w('    public static readonly AuguryFaction[] Factions =')
     w('    [')
 

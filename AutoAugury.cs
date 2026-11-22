@@ -1,11 +1,8 @@
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using ExileCore;
 using ExileCore.Shared.Nodes;
-
-[assembly: InternalsVisibleTo("AutoAugury.Tests")]
 
 namespace AutoAugury;
 
