@@ -484,7 +484,8 @@ internal sealed class FatesPanel
     /// <summary>
     /// The summary strip's text entries and the rectangle its visible icons span. The strip's own element holds no
     /// text: the long line is one of its children (read past Element.Text's 256-character stop), the icons sit in two
-    /// groups of children below it.
+    /// groups of children below it. Nothing while the strip is hidden: it is hidden while choosing and keeps the last
+    /// boss's text (dump of 2026-11-22 21:15:36, choosing with 0 collected, read "3x ... Item Rarity | 1x ... Gold").
     /// </summary>
     private static (List<(int Multiplier, string Text)> Lines, RectangleF Rect) SummaryOf(Element summary)
     {
@@ -492,7 +493,7 @@ internal sealed class FatesPanel
         var rect = default(RectangleF);
         var any = false;
 
-        if (summary == null)
+        if (summary == null || !Safe.Read(summary, static s => s.IsVisible, false))
             return (lines, rect);
 
         foreach (var child in Safe.ChildrenOf(summary) ?? [])
