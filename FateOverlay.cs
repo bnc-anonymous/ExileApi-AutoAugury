@@ -170,9 +170,12 @@ internal static class FateOverlay
     /// when purple became the Must take rewards' alone (the user). Framing every card while the order was free was
     /// tried and dropped as more confusing. Writes one line under the confirm button, centred on it: what each pick
     /// adds in placing order, as placed so far ("weights: 15 + 15 + 5 = 35"), with "(any order)" when no two picks are
-    /// copies of one Fate. It was right-aligned to the button's left until 2026-11-22, where it covered the game's Fate
-    /// counter ("4/4", [2,5] at 1022,745 145x37 beside the button at 1170,745 221x52, dump of 2026-11-19 22:37:09; the
-    /// user); under the button is free down to the collection row (y 797 to 849 there). When the placed cards allow
+    /// copies of one Fate; "No Fate cards" with none collected or placed (it read "no Fate is worth a slot by your
+    /// weights" then too, until 2026-11-22, the user's dump of 21:00:29 at a boss with 0 collected), and that line
+    /// only when cards are held but none is worth a slot. It was right-aligned to the button's left until 2026-11-22,
+    /// where it covered the game's Fate counter ("4/4", [2,5] at 1022,745 145x37 beside the button at 1170,745 221x52,
+    /// dump of 2026-11-19 22:37:09; the user); under the button is free down to the collection row (y 797 to 849
+    /// there). When the placed cards allow
     /// less than the best invocation, a red line under it says how much and why: "wrong order" when copies of one Fate
     /// went in the wrong order, "not the best Fates" when a placed card is not among them; followed by "must take"
     /// when what they lose is Must take weight ("not the best Fates: -100 must take"; InvocationGuide.MustTakeLost).
@@ -194,10 +197,12 @@ internal static class FateOverlay
             DrawAbove(graphics, pick.Card.Rect, 1, lineHeight, label, BestColour);
         }
 
-        var weights = guide.Gains.Count == 0
-            ? "no Fate is worth a slot by your weights"
-            : $"weights: {string.Join(" + ", guide.Gains)} = {guide.Advice.Total}" +
-              (guide.AnyOrder && guide.Gains.Count > 1 ? " (any order)" : "");
+        var weights = state.Offered.Count == 0 && state.Collection.Count == 0
+            ? "No Fate cards"
+            : guide.Gains.Count == 0
+                ? "no Fate is worth a slot by your weights"
+                : $"weights: {string.Join(" + ", guide.Gains)} = {guide.Advice.Total}" +
+                  (guide.AnyOrder && guide.Gains.Count > 1 ? " (any order)" : "");
         var warning = guide.Cost > 0
             ? $"{(guide.WrongOrder ? "wrong order" : "not the best Fates")}: -{guide.Cost}" +
               (guide.MustTakeLost ? " must take" : "")
