@@ -164,13 +164,20 @@ internal sealed record FateCounter(int Collected, int InArea)
 internal sealed class FatesPanel
 {
     /// <summary>
-    /// How often the panel is looked for among IngameUi's children while it has not been found, in ms: 165, the
-    /// user's (2026-11-22; 1000 before), since the look starts over after every area change (Forget), so the first
-    /// Cauldron opened in a map waited up to a second for its scores and frames. The panel may not exist until a
-    /// Cauldron is first opened, and looking means reading every child's title, so it runs about six times a second
-    /// whenever the panel is not found. Once found, the panel is read every 100 ms (AutoAugury.PanelReadIntervalMs).
+    /// How often the panel is searched for among IngameUi's children while neither the remembered panel nor the typed
+    /// window answers, in ms, with no Cauldron near: a search reads every child's title, and the panel may not exist
+    /// until a Cauldron is first opened. Chosen; the user's (2026-11-22), who asked for the most performant way.
     /// </summary>
-    private const int LookIntervalMs = 165;
+    private const int FarLookIntervalMs = 1000;
+
+    /// <summary>
+    /// The search's interval while a Cauldron not yet picked from is near (CauldronTracker.CauldronNear), in ms: the
+    /// panel opens there, and the search starts over after every area change (Forget), so the first Cauldron opened in
+    /// a map waited up to a second for its scores and frames when the search ran every 1000 ms. The user's (165 ms).
+    /// The typed window is tried on every read whatever the interval; once found, the panel is read every 100 ms
+    /// (AutoAugury.PanelReadIntervalMs).
+    /// </summary>
+    private const int NearLookIntervalMs = 165;
 
     /// <summary>The most text read; Element.Text stops at about 250 characters, short of a Fate's full text.</summary>
     private const int MostTextLength = 4096;
@@ -189,6 +196,9 @@ internal sealed class FatesPanel
 
     private Element _panel;
 
+    /// <summary>How the panel was last found, for the dump: "the typed window", "a search", or "" before.</summary>
+    public string FoundBy { get; private set; } = "";
+
     /// <summary>The largest hover lift read since the panel was found; 0 until one is read.</summary>
     private float _hoverLift;
 
@@ -201,9 +211,13 @@ internal sealed class FatesPanel
     /// </summary>
     public void Forget() => _panel = null;
 
-    public FatesPanelState Read(GameController gc, bool forceElementTree = false)
+    /// <param name="forceElementTree">Read the cards from the element tree even where the typed window reads.</param>
+    /// <param name="cauldronNear">
+    /// Whether a Cauldron not yet picked from is near, so the search, when needed, runs every NearLookIntervalMs.
+    /// </param>
+    public FatesPanelState Read(GameController gc, bool forceElementTree = false, bool cauldronNear = false)
     {
-        var panel = PanelOf(gc);
+        var panel = PanelOf(gc, cauldronNear);
 
         if (panel == null || !Safe.Read(panel, static p => p.IsVisible, false))
             return FatesPanelState.Closed;
@@ -544,31 +558,74 @@ internal sealed class FatesPanel
             : default;
     }
 
-    /// <summary>The panel: the one found before while it still has the title, or a new look among IngameUi's.</summary>
-    private Element PanelOf(GameController gc)
+    /// <summary>
+    /// The panel: the one found before while it still has the title; else ExileCore's typed window
+    /// (IngameUi.AuguryFateWindow) when its own title reads as the panel's, so no search is needed; else a search
+    /// among IngameUi's children, every FarLookIntervalMs, or NearLookIntervalMs while a Cauldron is near. The title
+    /// check is what makes the typed window the panel, so were it some other element the search would answer as
+    /// before. Whether it is the same element as the one the search finds is written in the dump
+    /// (DescribeWindowAndSearch).
+    /// </summary>
+    private Element PanelOf(GameController gc, bool cauldronNear)
     {
         if (_panel != null && IsFatesPanel(_panel))
             return _panel;
 
         _panel = null;
 
-        if (_sinceLook.IsRunning && _sinceLook.ElapsedMilliseconds < LookIntervalMs)
+        if (TypedWindowOf(gc) is { } window && IsFatesPanel(window))
+        {
+            _panel = window;
+            FoundBy = "the typed window";
+            return _panel;
+        }
+
+        if (_sinceLook.IsRunning &&
+            _sinceLook.ElapsedMilliseconds < (cauldronNear ? NearLookIntervalMs : FarLookIntervalMs))
             return null;
 
         _sinceLook.Restart();
+        _panel = SearchedPanelOf(gc);
 
-        var ingameUi = Safe.Read(gc, static g => (Element)g.IngameState.IngameUi, null);
-
-        foreach (var child in Safe.ChildrenOf(ingameUi) ?? [])
-        {
-            if (!IsFatesPanel(child))
-                continue;
-
-            _panel = child;
-            break;
-        }
+        if (_panel != null)
+            FoundBy = "a search";
 
         return _panel;
+    }
+
+    /// <summary>ExileCore's typed Augury window (IngameUi.AuguryFateWindow) as an element; null when unread.</summary>
+    private static Element TypedWindowOf(GameController gc) =>
+        Safe.Read(gc, static g => (Element)g.IngameState?.IngameUi?.AuguryFateWindow, null);
+
+    /// <summary>The first of IngameUi's children whose title reads as the panel's; null when none does.</summary>
+    private static Element SearchedPanelOf(GameController gc)
+    {
+        var ingameUi = Safe.Read(gc, static g => (Element)g.IngameState.IngameUi, null);
+
+        return (Safe.ChildrenOf(ingameUi) ?? []).FirstOrDefault(IsFatesPanel);
+    }
+
+    /// <summary>
+    /// For the dump: the typed window's address, visibility and title, the address of the child the search finds, and
+    /// whether they are the same element. "Same element: True" settles that the typed window can replace the search.
+    /// </summary>
+    public static string DescribeWindowAndSearch(GameController gc)
+    {
+        var window = TypedWindowOf(gc);
+        var searched = SearchedPanelOf(gc);
+        var windowAddress = Safe.Read(window, static w => w?.Address ?? 0L, 0L);
+        var searchedAddress = Safe.Read(searched, static s => s?.Address ?? 0L, 0L);
+        var windowText = window == null
+            ? "not read"
+            : $"address 0x{windowAddress:X}, visible {Safe.Read(window, static w => w.IsVisible, false)}, " +
+              $"title \"{TitleOf(window) ?? ""}\", reads as the panel {IsFatesPanel(window)}";
+        var searchedText = searched == null ? "nothing found" : $"address 0x{searchedAddress:X}";
+        var same = window != null && searched != null && windowAddress != 0L
+            ? (windowAddress == searchedAddress).ToString()
+            : "cannot tell";
+
+        return $"typed window (IngameUi.AuguryFateWindow): {windowText}; search among IngameUi's children: " +
+               $"{searchedText}; same element: {same}";
     }
 
     /// <summary>

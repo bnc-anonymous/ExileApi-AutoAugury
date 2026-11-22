@@ -148,8 +148,8 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
 
             var areaLevel = Safe.Read(GameController, static g => g.Area.CurrentArea.RealLevel, 0);
             var resolution = NewRewardRegistry.Resolve(
-                _fatesPanel.Read(GameController, Settings.Debug.ElementTreePanelRead.Value), Settings.Rewards,
-                areaLevel, true);
+                _fatesPanel.Read(GameController, Settings.Debug.ElementTreePanelRead.Value, Cauldrons.CauldronNear),
+                Settings.Rewards, areaLevel, true);
             var state = resolution.State;
 
             CatalogueWarnings.Update(resolution, Settings.Rewards);

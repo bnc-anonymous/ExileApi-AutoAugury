@@ -213,7 +213,8 @@ internal static class Dump
         b.AppendLine("== Fates panel, as the reader sees it");
 
         var areaLevel = Safe.Read(gc, static g => g.Area.CurrentArea.RealLevel, 0);
-        var state = NewRewardRegistry.Resolve(new FatesPanel().Read(gc, settings.Debug.ElementTreePanelRead.Value),
+        var reader = new FatesPanel();
+        var state = NewRewardRegistry.Resolve(reader.Read(gc, settings.Debug.ElementTreePanelRead.Value),
             settings.Rewards, areaLevel, false).State;
 
         b.AppendLine($"  visible {state.Visible}, title \"{state.Title}\", choosing a Fate {state.ChoosingFate}, " +
@@ -228,6 +229,9 @@ internal static class Dump
                          : state.CardsFromWindow
                              ? ", cards from the typed window"
                              : ", cards from the element tree"));
+
+        b.AppendLine($"  panel found by {(reader.FoundBy.Length > 0 ? reader.FoundBy : "nothing (not found)")}; " +
+                     FatesPanel.DescribeWindowAndSearch(gc));
 
         if (state.SummaryLines.Count > 0)
             b.AppendLine("  reward summary: " + string.Join(" | ", state.SummaryLines.Select(static l =>
