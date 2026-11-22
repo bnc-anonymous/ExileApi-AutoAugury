@@ -157,8 +157,10 @@ internal static class RewardLabels
         return (ItemShort.TryGetValue(text, out var shortName) ? shortName : text, "");
     }
 
-    /// <summary>The modifier the drop will have, from the text's second line: "…will have a Defence modifier" is "Def",
-    /// "…will have no Physical modifiers" is "noPhys". Empty when the text names none.</summary>
+    /// <summary>
+    /// The modifier the drop will have, from the text's second line: "...will have a Defence modifier" is "Def",
+    /// "...will have no Physical modifiers" is "noPhys". Empty when the text names none.
+    /// </summary>
     private static string ModifierOf(string[] lines)
     {
         if (lines.Length < 2)

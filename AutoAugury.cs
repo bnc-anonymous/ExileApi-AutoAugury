@@ -25,7 +25,9 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
     /// <summary>How often the Fates panel is read, in ms. Chosen: the choice is made at human speed.</summary>
     private const int PanelReadIntervalMs = 100;
 
-    /// <summary>100 ms reads after which an open-but-empty panel, or a choosing panel with no offers, is reported.</summary>
+    /// <summary>
+    /// 100 ms reads after which an open-but-empty panel, or a choosing panel with no offers, is reported.
+    /// </summary>
     private const int EmptyPanelWarningAfter = 50;
 
     /// <summary>

@@ -65,7 +65,9 @@ internal static class CauldronMapIcons
 
     /// <param name="iconSize">The icon's side in pixels (Display > Minimap icon size).</param>
     /// <param name="fatesPanelOpen">Whether the last read found the Fates panel open (FatesPanelState.Visible).</param>
-    /// <param name="markOwed">Whether to frame the icon of the Cauldron whose choice waits (Display > Mark owed Cauldron icon).</param>
+    /// <param name="markOwed">
+    /// Whether to frame the icon of the Cauldron whose choice waits (Display > Mark owed Cauldron icon).
+    /// </param>
     public static void Draw(Graphics graphics, GameController gc, IReadOnlyList<TrackedCauldron> cauldrons,
         int iconSize, bool fatesPanelOpen, bool markOwed)
     {

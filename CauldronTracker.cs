@@ -254,7 +254,9 @@ internal sealed class CauldronTracker
             _observedTotals[areaLevel] = total;
     }
 
-    /// <summary>The most Cauldrons seen in one finished area of this level, or 0 when none finished there yet.</summary>
+    /// <summary>
+    /// The most Cauldrons seen in one finished area of this level, or 0 when none finished there yet.
+    /// </summary>
     public int ObservedTotal(int areaLevel) =>
         _observedTotals.TryGetValue(areaLevel, out var total) ? total : 0;
 

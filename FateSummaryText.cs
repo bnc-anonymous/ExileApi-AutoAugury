@@ -19,7 +19,9 @@ internal static class FateSummaryText
 
     private static readonly Regex Tag = new("<[^>]*>", RegexOptions.CultureInvariant);
 
-    /// <summary>The entries in the order the panel lists them: how many times each reward counts, and its text.</summary>
+    /// <summary>
+    /// The entries in the order the panel lists them: how many times each reward counts, and its text.
+    /// </summary>
     public static List<(int Multiplier, string Text)> Parse(string summary)
     {
         var entries = new List<(int Multiplier, string Text)>();
