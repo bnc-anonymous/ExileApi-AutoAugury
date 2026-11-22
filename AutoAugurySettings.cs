@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Windows.Forms;
 using ExileCore;
 using ExileCore.Shared.Attributes;
@@ -19,7 +20,18 @@ namespace AutoAugury;
 /// </summary>
 internal static class Section
 {
+    /// <summary>Yellow, from AutoExpedition's palette, as the development notice's first line.</summary>
+    private static readonly Vector4 CautionColour = new(1f, 210f / 255f, 80f / 255f, 1f);
+
     public static CustomNode Of(string title) => new(() => ImGui.SeparatorText(title));
+
+    /// <summary>A caution at the top of a section: wrapped text in yellow.</summary>
+    public static CustomNode Caution(string text) => new(() =>
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, CautionColour);
+        ImGui.TextWrapped(text);
+        ImGui.PopStyleColor();
+    });
 }
 
 public class AutoAugurySettings : ISettings
@@ -207,6 +219,13 @@ public class RewardSettings
 public class FateSettings
 {
     public FateSettings() => WeightsUi = new CustomNode(() => WeightTables.DrawFateWeights(this));
+
+    /// <summary>
+    /// First in the section: that changing these is not recommended (the user, 2026-11-22). At their defaults (every
+    /// weight and Score per tier 0) the scores and the boss advice go by the rewards alone.
+    /// </summary>
+    [JsonIgnore]
+    public CustomNode NotRecommendedCaution { get; set; } = Section.Caution("Changing these is not recommended.");
 
     /// <summary>
     /// Added to a card's score once per tier of its Fate: below zero to prefer lower tiers (milder abilities), above to
