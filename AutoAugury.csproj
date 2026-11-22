@@ -50,5 +50,10 @@
     <Content Include="textures\AuguryEncounter.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- The same icon turned green (hue +120 degrees), for a ready Cauldron. -->
+    <None Remove="textures\AuguryEncounterReady.png" />
+    <Content Include="textures\AuguryEncounterReady.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 </Project>

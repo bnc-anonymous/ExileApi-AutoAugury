@@ -14,11 +14,17 @@ namespace AutoAugury;
 /// <summary>A Cauldron's stage as the tracker knows it.</summary>
 internal enum CauldronStage
 {
-    /// <summary>Seen, its choice never seen waiting: not started, mid-encounter, or finished unseen.</summary>
-    NotOwed,
+    /// <summary>
+    /// Defended: its encounter's monsters not yet cleared as far as seen, so it cannot be opened (not targetable, no
+    /// "Select a Fate" label); not started, mid-encounter, or cleared while out of sight.
+    /// </summary>
+    Defended,
 
-    /// <summary>Targetable, or its "Select a Fate" label is up: its encounter is done and its choice waits.</summary>
-    Owed,
+    /// <summary>
+    /// Ready: its encounter cleared and its choice waiting, so it can be opened (targetable, or its "Select a Fate"
+    /// label up).
+    /// </summary>
+    Ready,
 
     /// <summary>Read valid with card_chosen set or its minimap icon hidden: picked from.</summary>
     Done,
@@ -54,7 +60,7 @@ internal sealed record TrackedCauldron(uint Id, string FactionId, CauldronStage 
 /// Cauldron read valid showed both, and no other showed either. Two rules were dropped for marking a Cauldron done
 /// with its choice waiting (1209 at 07:52:44, valid, targetable True, card_chosen 0, icon shown): its label seen and
 /// then gone, and Targetable seen true then false; which of them fired was not recorded. Each Cauldron keeps its last
-/// changes (History) for the dump, to tell next time. Owed is targetable on its last valid read, or its label up. One
+/// changes (History) for the dump, to tell next time. Ready is targetable on its last valid read, or its label up. One
 /// never seen in the entity list, by its label or by its icon is not known at all: the count errs low. A Cauldron's
 /// grid position is kept after it leaves the list, for CauldronMapIcons.
 ///
@@ -90,7 +96,7 @@ internal sealed class CauldronTracker
     private sealed class Tracked
     {
         public string FactionId;
-        public bool Owed;
+        public bool Ready;
         public bool LabelUp;
         public bool? Valid;
         public bool? Targetable;
@@ -249,8 +255,8 @@ internal sealed class CauldronTracker
             return;
         }
 
-        var owedRead = OwedIds(gc);
-        var owed = owedRead ?? [];
+        var labelledRead = LabelledReadyIds(gc);
+        var labelled = labelledRead ?? [];
         var inRange = new HashSet<uint>();
         var entities = Safe.Read(gc, static g => g.EntityListWrapper.Entities.ToList(), null) ?? [];
 
@@ -320,7 +326,7 @@ internal sealed class CauldronTracker
             }
         }
 
-        foreach (var id in owed)
+        foreach (var id in labelled)
             TrackedOf(id, "by its label");
 
         foreach (var (id, grid) in listed)
@@ -347,13 +353,13 @@ internal sealed class CauldronTracker
             tracked.IconListed = listed.ContainsKey(id);
 
             // Left as it was when the labels could not be read.
-            if (owedRead != null && tracked.LabelUp != owed.Contains(id))
+            if (labelledRead != null && tracked.LabelUp != labelled.Contains(id))
             {
-                tracked.LabelUp = owed.Contains(id);
+                tracked.LabelUp = labelled.Contains(id);
                 tracked.Note(tracked.LabelUp ? "label up" : "label gone");
             }
 
-            tracked.Owed = !tracked.Done && (tracked.LabelUp || tracked.Targetable == true);
+            tracked.Ready = !tracked.Done && (tracked.LabelUp || tracked.Targetable == true);
         }
 
         Publish();
@@ -363,7 +369,7 @@ internal sealed class CauldronTracker
     {
         _published = _cauldrons
             .Select(c => new TrackedCauldron(c.Key, c.Value.FactionId,
-                c.Value.Done ? CauldronStage.Done : c.Value.Owed ? CauldronStage.Owed : CauldronStage.NotOwed,
+                c.Value.Done ? CauldronStage.Done : c.Value.Ready ? CauldronStage.Ready : CauldronStage.Defended,
                 c.Value.Distance, c.Value.GridPos, c.Value.Targetable, c.Value.IconListed, c.Value.History.ToList()))
             .ToList();
         _publishedIconsNotTracked = _iconsNotTracked
@@ -457,7 +463,7 @@ internal sealed class CauldronTracker
     /// The Cauldrons whose ground label reads as a waiting Cauldron's in any of the client's languages ("Select a Fate"
     /// in English, AuguryCatalogueLookup.IsCauldronLabel), by id; null when labels are unread.
     /// </summary>
-    private static HashSet<uint> OwedIds(GameController gc)
+    private static HashSet<uint> LabelledReadyIds(GameController gc)
     {
         var ids = new HashSet<uint>();
         var labels = Safe.Read(gc, static g => g.IngameState.IngameUi.ItemsOnGroundLabels.ToList(), null);

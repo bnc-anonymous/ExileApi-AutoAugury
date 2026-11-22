@@ -14,7 +14,10 @@ namespace AutoAugury;
 /// <summary>
 /// Draws a large icon on the large map over each Cauldron of the area not yet picked from, where CauldronTracker last
 /// saw it: a Cauldron that has left the entity list keeps its icon where it was. A done Cauldron gets none, as the game
-/// hides its own icon once it is picked from (MinimapIcon hide True, dumps of 2026-11-14).
+/// hides its own icon once it is picked from (MinimapIcon hide True, dumps of 2026-11-14). A defended Cauldron's icon
+/// is the game's own, orange; a ready Cauldron's (its encounter cleared, so it can be opened) is the same icon turned
+/// green, textures/AuguryEncounterReady.png (hue +120 degrees, made 2026-11-22 for the user, who asked for green
+/// rather than SquirrelRat's yellow frame round it).
 ///
 /// The icon is the game's Cauldron minimap icon, Art/2DArt/minimap/player/AuguryEncounter (64 x 64), shipped in the
 /// plugin as textures/AuguryEncounter.png (taken from poedb.tw's copy of the game's art, 2026-11-14). It is not drawn
@@ -41,6 +44,12 @@ internal static class CauldronMapIcons
     /// <summary>The name the icon file is loaded under; the HUD's images are shared by every plugin.</summary>
     private const string IconTexture = "AutoAugury.AuguryEncounter.png";
 
+    /// <summary>The ready Cauldron's icon file, the game's icon turned green, beside IconFile.</summary>
+    private const string ReadyIconFile = "textures/AuguryEncounterReady.png";
+
+    /// <summary>The name the ready icon file is loaded under.</summary>
+    private const string ReadyIconTexture = "AutoAugury.AuguryEncounterReady.png";
+
     /// <summary>
     /// The atlas icon drawn when the icon file did not load: purple, the plugin's colour, and present in the atlas
     /// (checked by its UV).
@@ -49,8 +58,8 @@ internal static class CauldronMapIcons
 
     private static bool _iconLoaded;
 
-    /// <summary>The owed Cauldron's frame: the overlay's yellow for the other picks.</summary>
-    private static readonly Color OwedColour = Colours.FromArgb(255, 255, 210, 80);
+    /// <summary>Whether the ready icon loaded; a ready Cauldron takes the game's icon when it did not.</summary>
+    private static bool _readyIconLoaded;
 
     /// <summary>One Cauldron as the last frame placed it: its map point, or why it was not drawn.</summary>
     private readonly record struct Placement(uint Id, CauldronStage Stage, Vector2? Grid, Vector2? Point,
@@ -65,11 +74,8 @@ internal static class CauldronMapIcons
 
     /// <param name="iconSize">The icon's side in pixels (Display > Minimap icon size).</param>
     /// <param name="fatesPanelOpen">Whether the last read found the Fates panel open (FatesPanelState.Visible).</param>
-    /// <param name="markOwed">
-    /// Whether to frame the icon of the Cauldron whose choice waits (Display > Mark owed Cauldron icon).
-    /// </param>
     public static void Draw(Graphics graphics, GameController gc, IReadOnlyList<TrackedCauldron> cauldrons,
-        int iconSize, bool fatesPanelOpen, bool markOwed)
+        int iconSize, bool fatesPanelOpen)
     {
         _lastFrameAt = DateTime.Now;
         _lastCauldronCount = cauldrons.Count;
@@ -132,13 +138,12 @@ internal static class CauldronMapIcons
 
                 var rect = new RectangleF(p.X - half, p.Y - half, iconSize, iconSize);
 
-                if (_iconLoaded)
+                if (cauldron.Stage == CauldronStage.Ready && _readyIconLoaded)
+                    graphics.DrawImage(ReadyIconTexture, rect, Color.White);
+                else if (_iconLoaded)
                     graphics.DrawImage(IconTexture, rect, Color.White);
                 else
                     graphics.DrawImage(IconAtlasTexture, rect, fallbackUv, Color.White);
-
-                if (markOwed && cauldron.Stage == CauldronStage.Owed)
-                    graphics.DrawFrame(rect, OwedColour, 2);
 
                 LastPlacements.Add(new Placement(cauldron.Id, cauldron.Stage, grid, p, "drawn"));
             }
@@ -146,17 +151,23 @@ internal static class CauldronMapIcons
     }
 
     /// <summary>
-    /// Loads the icon file from the plugin's folder (BaseSettingsPlugin.DirectoryFullName, where the project copies
+    /// Loads the icon files from the plugin's folder (BaseSettingsPlugin.DirectoryFullName, where the project copies
     /// textures/), and the HUD's icon atlas for the fallback, as ExpeditionIcons and DeepwaterEngagementSuite load it,
     /// so neither depends on another plugin. Called once, from Initialise.
     /// </summary>
     public static void LoadIcons(Graphics graphics, string pluginDirectory)
     {
-        var path = pluginDirectory == null ? null : Path.Combine(pluginDirectory, IconFile);
-
-        _iconLoaded = path != null && File.Exists(path) &&
-                      Safe.Read(() => graphics.InitImage(IconTexture, path), false);
+        _iconLoaded = LoadIcon(graphics, pluginDirectory, IconFile, IconTexture);
+        _readyIconLoaded = LoadIcon(graphics, pluginDirectory, ReadyIconFile, ReadyIconTexture);
         Safe.Try(() => graphics.InitImage(IconAtlasTexture));
+    }
+
+    /// <summary>Loads one icon file from the plugin's folder under a name; whether it loaded.</summary>
+    private static bool LoadIcon(Graphics graphics, string pluginDirectory, string file, string name)
+    {
+        var path = pluginDirectory == null ? null : Path.Combine(pluginDirectory, file);
+
+        return path != null && File.Exists(path) && Safe.Read(() => graphics.InitImage(name, path), false);
     }
 
     /// <summary>What the last frame that called Draw saw, for the dump; says so when Draw has not run.</summary>
@@ -171,7 +182,8 @@ internal static class CauldronMapIcons
                 $"id {p.Id} {p.Stage}" + (p.Grid is { } g ? $" grid <{g.X:0}, {g.Y:0}>" : "") +
                 (p.Point is { } m ? $" map ({m.X:0}, {m.Y:0})" : "") + $" {p.Outcome}"));
 
-        var icon = _iconLoaded ? IconFile : "the atlas star (icon file not loaded)";
+        var icon = (_iconLoaded ? IconFile : "the atlas star (icon file not loaded)") +
+                   (_readyIconLoaded ? $", ready {ReadyIconFile}" : ", ready icon not loaded");
 
         return $"{_lastFrameAt:HH:mm:ss.fff}, icon {icon}, " +
                $"large map visible {_lastLargeMapVisible}, " +
