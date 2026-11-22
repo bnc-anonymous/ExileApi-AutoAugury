@@ -41,8 +41,9 @@ internal sealed record TrackedCauldron(uint Id, string FactionId, CauldronStage 
 
 /// <summary>
 /// Follows the area's Cauldrons (Metadata/Terrain/Leagues/Augury/Objects/AuguryCardObject), so FateScoring knows how
-/// many offers may still come. Read every half second from the Tick. What is known of an area instance is kept by its
-/// area hash and picked up again on returning to it (EnterArea): leaving a map for the hideout and coming back had
+/// many offers may still come. Read every 165 ms from the Tick (ReadIntervalMs). What is known of an area instance is
+/// kept by its area hash and picked up again on returning to it (EnterArea): leaving a map for the hideout and coming
+/// back had
 /// emptied it, and the Cauldrons, far off on the return, read neither state nor faction (Belfry, 06:27:29 to 06:33:10,
 /// one hash and the same Cauldron ids both times).
 ///
@@ -77,7 +78,7 @@ internal sealed record TrackedCauldron(uint Id, string FactionId, CauldronStage 
 /// moment after the area change. An icon is taken for a left-over when the last area left, passing over towns and
 /// hideouts (so a short stop in the hideout between two maps is covered), listed one with the same entity id at the
 /// same grid position, and this area has not tracked that id otherwise; an icon the area left listed only in its last
-/// half second, unread, is not recognised. Each icon not taken is kept for the dump (IconsNotTracked) with when it
+/// read interval, unread, is not recognised. Each icon not taken is kept for the dump (IconsNotTracked) with when it
 /// was listed after entering, to settle the cause.
 /// </summary>
 internal sealed class CauldronTracker
@@ -87,8 +88,12 @@ internal sealed class CauldronTracker
     /// <summary>The Cauldron's minimap icon, as its MinimapIcon component and the icon table name it.</summary>
     public const string CauldronIconId = "AuguryEncounter";
 
-    /// <summary>How often the entities and labels are read, in ms. Chosen: Cauldrons change at human speed.</summary>
-    private const int ReadIntervalMs = 500;
+    /// <summary>
+    /// How often the entities and labels are read, in ms: 165, the user's (2026-11-22), so a Cauldron that turns ready
+    /// shows it (its map icon green) within that; 500 before. Its targetable flag and its label came up in the same
+    /// read in every Cauldron history of the dumps, so the rest of any wait is the game's.
+    /// </summary>
+    private const int ReadIntervalMs = 165;
 
     /// <summary>How many changes each Cauldron keeps for the dump. Chosen.</summary>
     private const int MostHistory = 16;
