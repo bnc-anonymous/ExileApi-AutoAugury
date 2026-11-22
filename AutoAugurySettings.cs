@@ -295,11 +295,11 @@ public class DisplaySettings
 
     /// <summary>
     /// Whether "READY" is written in the world over each ready Cauldron (its encounter cleared, so it can be opened),
-    /// in AutoExpedition's green; not while the Fates panel is open. On by default, as the user had the marker it
-    /// replaced (2026-11-22). See CauldronWorldMarker.
+    /// in AutoExpedition's green; not while the Fates panel is open. Off until the player turns it on (the user,
+    /// 2026-11-22). See CauldronWorldMarker.
     /// </summary>
     [Menu("Ready text over Cauldrons")]
-    public ToggleNode ReadyTextOverCauldrons { get; set; } = new(true);
+    public ToggleNode ReadyTextOverCauldrons { get; set; } = new(false);
 
     /// <summary>
     /// Whether rewards are named on the panel: a legend under each offered card's icons ("Belt:Elem"), and, at the
