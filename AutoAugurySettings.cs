@@ -254,11 +254,18 @@ public class DisplaySettings
 
     /// <summary>
     /// Whether a large icon is drawn on the large map over each Cauldron not yet picked from, kept where the Cauldron
-    /// was last seen once it is out of range: the game's Cauldron minimap icon, from the plugin's textures folder,
-    /// orange while the Cauldron is defended and green once it is ready. See CauldronMapIcons.
+    /// was last seen once it is out of range: the game's Cauldron minimap icon, from the plugin's textures folder. See
+    /// CauldronMapIcons.
     /// </summary>
     [Menu("Draw larger minimap icon")]
     public ToggleNode DrawLargerMinimapIcon { get; set; } = new(true);
+
+    /// <summary>
+    /// Whether a ready Cauldron's larger icon (its encounter cleared, so it can be opened) is drawn green, the game's
+    /// icon turned green, while a defended one's stays the game's orange. Off, every Cauldron's icon is the game's.
+    /// </summary>
+    [Menu("Draw larger minimap icon green when ready")]
+    public ToggleNode DrawLargerMinimapIconGreenWhenReady { get; set; } = new(true);
 
     /// <summary>
     /// The side of the larger Cauldron icon on the large map, in pixels; the icon's art is 64 px. The default, 40, was

@@ -17,7 +17,7 @@ namespace AutoAugury;
 /// hides its own icon once it is picked from (MinimapIcon hide True, dumps of 2026-11-14). A defended Cauldron's icon
 /// is the game's own, orange; a ready Cauldron's (its encounter cleared, so it can be opened) is the same icon turned
 /// green, textures/AuguryEncounterReady.png (hue +120 degrees, made 2026-11-22 for the user, who asked for green
-/// rather than SquirrelRat's yellow frame round it).
+/// rather than SquirrelRat's yellow frame round it), unless Draw larger minimap icon green when ready is off.
 ///
 /// The icon is the game's Cauldron minimap icon, Art/2DArt/minimap/player/AuguryEncounter (64 x 64), shipped in the
 /// plugin as textures/AuguryEncounter.png (taken from poedb.tw's copy of the game's art, 2026-11-14). It is not drawn
@@ -74,8 +74,11 @@ internal static class CauldronMapIcons
 
     /// <param name="iconSize">The icon's side in pixels (Display > Minimap icon size).</param>
     /// <param name="fatesPanelOpen">Whether the last read found the Fates panel open (FatesPanelState.Visible).</param>
+    /// <param name="greenWhenReady">
+    /// Whether a ready Cauldron's icon is the green one (Display > Draw larger minimap icon green when ready).
+    /// </param>
     public static void Draw(Graphics graphics, GameController gc, IReadOnlyList<TrackedCauldron> cauldrons,
-        int iconSize, bool fatesPanelOpen)
+        int iconSize, bool fatesPanelOpen, bool greenWhenReady)
     {
         _lastFrameAt = DateTime.Now;
         _lastCauldronCount = cauldrons.Count;
@@ -138,7 +141,7 @@ internal static class CauldronMapIcons
 
                 var rect = new RectangleF(p.X - half, p.Y - half, iconSize, iconSize);
 
-                if (cauldron.Stage == CauldronStage.Ready && _readyIconLoaded)
+                if (greenWhenReady && cauldron.Stage == CauldronStage.Ready && _readyIconLoaded)
                     graphics.DrawImage(ReadyIconTexture, rect, Color.White);
                 else if (_iconLoaded)
                     graphics.DrawImage(IconTexture, rect, Color.White);

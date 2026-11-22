@@ -251,7 +251,7 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
         // First, so the panel's marks go over the large map's icons.
         if (display.DrawLargerMinimapIcon)
             CauldronMapIcons.Draw(Graphics, GameController, Cauldrons.Cauldrons, display.MinimapIconSize.Value,
-                _panelState.Visible);
+                _panelState.Visible, display.DrawLargerMinimapIconGreenWhenReady.Value);
 
         if (display.ReadyTextOverCauldrons)
             CauldronWorldMarker.Draw(Graphics, GameController, Cauldrons.Cauldrons, _panelState.Visible);
