@@ -119,8 +119,8 @@ internal static class FateOverlay
     /// <summary>
     /// Frames in red each reward icon on a visible card, offered or collected and not in a slot, that counts nothing
     /// for want of a weight (NewRewardRegistry.LacksWeight): a reward the catalogue does not have, until the player
-    /// sets its weight in the reward table. So a patch's new reward stands out on its card as well as in the message under the cursor
-    /// (CatalogueWarnings). Drawn whatever the Display settings, as a warning.
+    /// sets its weight in the reward table. So a patch's new reward stands out on its card as well as in the message
+    /// under the cursor (CatalogueWarnings). Drawn whatever the Display settings, as a warning.
     ///
     /// The icons are read where they rest (FateCardReward.Rect); while the mouse is over a card's rectangle the game
     /// lifts its content by FatesPanelState.HoverLift, and the frame is lifted with it in the same frame, from the
