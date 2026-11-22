@@ -13,8 +13,13 @@ namespace AutoAugury;
 /// <summary>
 /// A reward icon on a card: the text the panel holds for it, the catalogue reward it is, its copies, where it is.
 /// </summary>
-/// <param name="Text">The reward's text as the panel holds it, markup included.</param>
-/// <param name="Reward">The catalogue reward the text is, or null when no catalogue reward has that text.</param>
+/// <param name="Text">
+/// The reward's text as the panel holds it, markup included; read from the typed window, the outcome's description.
+/// </param>
+/// <param name="Reward">
+/// The catalogue reward: by the outcome's Id when read from the typed window, else by the text; null when the
+/// catalogue has none.
+/// </param>
 /// <param name="CopiesNeeded">
 /// How many copies of the Fate must be invoked for the reward: 1; 2 when the panel adds "To claim this reward, invoke
 /// two copies of it"; 3 for "three copies".
@@ -27,8 +32,10 @@ namespace AutoAugury;
 internal sealed record FateCardReward(string Text, AuguryReward Reward, int CopiesNeeded, RectangleF Rect = default);
 
 /// <summary>A card in the Fates panel.</summary>
-/// <param name="Name">The name the card shows.</param>
-/// <param name="Fate">The catalogue Fate of that name, or null when none has it.</param>
+/// <param name="Name">The name the card shows; read from the typed window, the catalogue Fate's (English) name.</param>
+/// <param name="Fate">
+/// The catalogue Fate: by the card's table Id when read from the typed window, else by its name; null when none.
+/// </param>
 /// <param name="Tier">
 /// The tier, from the card's full text, which differs by tier for 18 of the 25 Fates; for the others, and for a text
 /// a patch changed, the area's tier read off another card (FatesPanel.WithAreaTier); null when neither is known. The
@@ -64,8 +71,8 @@ internal sealed record FateCard(string Name, AuguryFate Fate, int? Tier, Rectang
 /// empty slot shows as a card frame with its name hidden (three at the boss of 2026-11-14 03:38).
 /// </param>
 /// <param name="ConfirmButton">
-/// The confirm button's rectangle ([2,10], below the top row in both views; 221x52 while choosing since 3.30.0c, 193x45
-/// before); empty when it is not visible.
+/// The confirm button's rectangle (found by its label or its shape, FatesPanel.ConfirmButtonOf; [2,10] below the top
+/// row in both views, 221x52 since 3.30.0c, 193x45 before); empty when it is not visible.
 /// </param>
 /// <param name="CloseButton">
 /// The close button's rectangle ([3], 37x37 at the panel's top right in both views); empty when it is not visible.
@@ -75,7 +82,9 @@ internal sealed record FateCard(string Name, AuguryFate Fate, int? Tier, Rectang
 /// card's own rectangle stays): the most read so far; 0 until a hovered card has been read (the overlay then takes
 /// FatesPanel.UnmeasuredHoverLift).
 /// </param>
-/// <param name="Counter">The Fate counter the panel shows ([2,5,0]); null when it shows none, or not "N/M".</param>
+/// <param name="Counter">
+/// The Fate counter the panel shows (the body child whose child reads "N/M", [2,5,0]); null when it shows none.
+/// </param>
 internal sealed record FatesPanelState(bool Visible, string Title, IReadOnlyList<FateCard> Offered,
     IReadOnlyList<FateCard> Collection, IReadOnlyList<RectangleF> TopRowSlots, RectangleF ConfirmButton,
     RectangleF CloseButton, float HoverLift = 0f, FateCounter Counter = null)
@@ -83,13 +92,20 @@ internal sealed record FatesPanelState(bool Visible, string Title, IReadOnlyList
     public static readonly FatesPanelState Closed = new(false, "", [], [], [], default, default);
 
     /// <summary>
-    /// The boss panel's reward summary as text ("3x &lt;reward&gt;" per reward, FateSummaryText.Parse): what the summary
-    /// strip's icons stand for and the multiplier the game applies. Empty while choosing.
+    /// The boss panel's reward summary as text ("3x &lt;reward&gt;" per reward, FateSummaryText.Parse): what the
+    /// summary strip's icons stand for and the multiplier the game applies. Empty while choosing.
     /// </summary>
     public IReadOnlyList<(int Multiplier, string Text)> SummaryLines { get; init; } = [];
 
     /// <summary>The rectangle the summary strip's visible icons span; empty when the strip is not shown.</summary>
     public RectangleF SummaryRect { get; init; }
+
+    /// <summary>
+    /// Whether the cards came from the HUD's typed window (FatesPanel.WindowCardsOf), with what the element tree adds;
+    /// false when the element tree alone read them (the window missing or stale, or Debug > Read the Fates panel from
+    /// the element tree on). For the dump.
+    /// </summary>
+    public bool CardsFromWindow { get; init; }
 
     /// <summary>Whether the panel offers a Cauldron's Fates to choose from.</summary>
     public bool ChoosingFate => Visible && AuguryCatalogueLookup.IsChoosingTitle(Title);
@@ -129,6 +145,11 @@ internal sealed record FateCounter(int Collected, int InArea)
 /// Reads the Fates panel, the Augury window in which a Cauldron's Fates are chosen and, at the area's boss, the
 /// collection's Fates are invoked, as the game shows them. Only visible elements count: the panel reuses its elements,
 /// and hidden ones keep earlier cards' names and rewards (dumps of 2026-11-14).
+///
+/// The cards come from the HUD's typed window (IngameUi.AuguryFateWindow) by table Id where it reads; the element
+/// tree, read below, is the fallback, and gives the typed cards what the window lacks (tier, reward icons, hover lift).
+/// The element tree's rows, counter and confirm button are found by shape rather than index, and its texts match in
+/// every client language (AuguryCatalogueLookup).
 ///
 /// The layout, read off dumps of 2026-11-14 (the panel while choosing, and at the boss): the panel is a
 /// child of IngameUi whose index moves as other panels open, recognised by its title, child 2's child 3: "Fates" while
@@ -185,37 +206,44 @@ internal sealed class FatesPanel
             return FatesPanelState.Closed;
 
         var body = ChildAt(panel, 2);
-
         var title = TitleOf(panel);
-
-        if (!forceElementTree && ReadFromWindow(gc, panel, body, title) is { } typed)
-            return typed;
-
         var rows = CardRowsOf(body);
         var top = CardsOf(rows.Count > 0 ? rows[0] : null);
         var bottom = CardsOf(rows.Count > 1 ? rows[1] : null);
-        var choosing = AuguryCatalogueLookup.IsChoosingTitle(title);
-        var (offered, collection) = WithAreaTier(top.Cards, bottom.Cards, choosing);
 
         _hoverLift = Math.Max(_hoverLift, Math.Max(top.Lift, bottom.Lift));
 
+        var window = forceElementTree ? null : WindowCardsOf(gc);
+        var offeredRead = window == null
+            ? top.Cards
+            : window.Value.Offered.Select(c => WithElementParts(c, top.Cards)).ToList();
+        var collectionRead = window == null
+            ? bottom.Cards
+            : window.Value.Collection.Select(c => WithElementParts(c, bottom.Cards)).ToList();
+        var slots = window == null || top.Slots.Count > 0 ? top.Slots : window.Value.Slots;
+        var choosing = AuguryCatalogueLookup.IsChoosingTitle(title);
+        var (offered, collection) = WithAreaTier(offeredRead, collectionRead, choosing);
         var summary = SummaryOf(ChildAt(body, 8));
 
-        return new FatesPanelState(true, title, offered, collection, top.Slots,
+        return new FatesPanelState(true, title, offered, collection, slots,
             VisibleRectOf(ConfirmButtonOf(body)), VisibleRectOf(ChildAt(panel, 3)), _hoverLift, CounterOf(body))
         {
             SummaryLines = summary.Lines,
             SummaryRect = summary.Rect,
+            CardsFromWindow = window != null,
         };
     }
 
     /// <summary>
-    /// The panel read through the HUD's typed window (IngameUi.AuguryFateWindow): the offer and the collection as cards
-    /// with their table Ids and outcome Ids, so nothing the plugin scores comes from a child index or matched text.
-    /// Null when the window is missing or reads empty - the element tree answers then. The title, the rectangles, the
-    /// buttons and the summary still come from the elements: the typed window has none of those.
+    /// The cards read through the HUD's typed window (IngameUi.AuguryFateWindow): the offer (or the invocation slots)
+    /// and the collection, with their table Ids and outcome Ids, so no Fate or reward has to be matched by text; and
+    /// the rectangles of the top row's visible card elements, for when the element tree finds no rows. Null when the
+    /// window is missing, hidden or reads no card on a visible panel (the type gone stale): the element tree answers
+    /// then. The window has no card tier, no reward icon and no title, button or summary: Read takes those from the
+    /// element tree (WithElementParts).
     /// </summary>
-    private static FatesPanelState ReadFromWindow(GameController gc, Element panel, Element body, string title)
+    private static (List<FateCard> Offered, List<FateCard> Collection, List<RectangleF> Slots)? WindowCardsOf(
+        GameController gc)
     {
         var window = Safe.Read(gc, static g => g.IngameState?.IngameUi?.AuguryFateWindow, null);
 
@@ -223,11 +251,9 @@ internal sealed class FatesPanel
             return null;
 
         var choices = Safe.Read(window, static w => w.CardChoices, null);
-        var owned = Safe.Read(window, static w => w.OwnedCards, null);
-        var offered = CardsOf(choices);
-        var collection = CardsOf(owned);
+        var offered = TypedCardsOf(choices);
+        var collection = TypedCardsOf(Safe.Read(window, static w => w.OwnedCards, null));
 
-        // An empty typed read on a visibly open panel means the type went stale: let the element tree answer.
         if (offered.Count == 0 && collection.Count == 0)
             return null;
 
@@ -235,29 +261,66 @@ internal sealed class FatesPanel
 
         foreach (var choice in choices ?? [])
         {
+            if (!Safe.Read(choice, static c => c.IsVisible, false))
+                continue;
+
             var rect = Safe.Read(choice, static c => c.GetClientRectCache, default(RectangleF));
 
             if (rect.Width > 0f && rect.Height > 0f)
                 slots.Add(rect);
         }
 
-        var summary = SummaryOf(ChildAt(body, 8));
+        return (offered, collection, slots);
+    }
 
-        return new FatesPanelState(true, title, offered, collection, slots, VisibleRectOf(ConfirmButtonOf(body)),
-            VisibleRectOf(ChildAt(panel, 3)))
+    /// <summary>
+    /// A card read from the typed window, with what only the element tree reads: the tree's card at the same rectangle
+    /// (within a pixel; the typed card is the same element) gives its tier, and each reward the rectangle of its icon,
+    /// from the tree's reward of the same catalogue reward, else the one at the same place among the icons. So the
+    /// Must take and missing-weight frames, and the card's frame round its icons, are drawn as with the element tree
+    /// alone. Unchanged when no tree card is at its rectangle.
+    /// </summary>
+    internal static FateCard WithElementParts(FateCard typed, IReadOnlyList<FateCard> treeRow)
+    {
+        var tree = treeRow.FirstOrDefault(t =>
+            Math.Abs(t.Rect.X - typed.Rect.X) < 1f && Math.Abs(t.Rect.Y - typed.Rect.Y) < 1f &&
+            Math.Abs(t.Rect.Width - typed.Rect.Width) < 1f && Math.Abs(t.Rect.Height - typed.Rect.Height) < 1f);
+
+        if (tree == null)
+            return typed;
+
+        var taken = new HashSet<int>();
+        var rewards = new List<FateCardReward>();
+
+        for (var i = 0; i < typed.Rewards.Count; i++)
         {
-            SummaryLines = summary.Lines,
-            SummaryRect = summary.Rect,
-            Counter = CounterOf(body),
-        };
+            var reward = typed.Rewards[i];
+            var same = -1;
+
+            for (var j = 0; j < tree.Rewards.Count && same < 0; j++)
+            {
+                if (!taken.Contains(j) && reward.Reward != null && tree.Rewards[j].Reward?.Id == reward.Reward.Id)
+                    same = j;
+            }
+
+            if (same < 0 && i < tree.Rewards.Count && !taken.Contains(i))
+                same = i;
+
+            if (same >= 0)
+                taken.Add(same);
+
+            rewards.Add(same >= 0 ? reward with { Rect = tree.Rewards[same].Rect } : reward);
+        }
+
+        return typed with { Tier = typed.Tier ?? tree.Tier, Rewards = rewards };
     }
 
     /// <summary>
     /// The cards of a typed row (CardChoices or OwnedCards): each card's table Id resolved in the catalogue, its
-    /// outcomes by outcome Id with the copies they need (the outcome's tier), and whether the window says it is
-    /// selected. The card's own tier is not exposed by the typed window, so it reads null here.
+    /// outcomes by outcome Id with the copies they need (the outcome's tier), and whether it is placed. The window has
+    /// no card tier and no reward icon, so the tier reads null and the rewards' rectangles empty here.
     /// </summary>
-    private static List<FateCard> CardsOf(IEnumerable<AuguryCardElement> cards)
+    private static List<FateCard> TypedCardsOf(IEnumerable<AuguryCardElement> cards)
     {
         var list = new List<FateCard>();
 
@@ -346,23 +409,46 @@ internal sealed class FatesPanel
     }
 
     /// <summary>
-    /// The confirm button: the body's visible child whose own child 0 reads "confirm", the button's label. Empty when
-    /// none does, and the invocation guide's hint goes under the slots instead of beside the button.
+    /// The confirm button: the body's visible child whose own child 0 reads "confirm", the button's label in the
+    /// English client; failing that, the visible child shaped as the button is (IsButtonShaped), whatever the label's
+    /// language. Null when none is, and the invocation guide's line goes under the slots instead of beside the button.
     /// </summary>
     private static Element ConfirmButtonOf(Element body)
     {
-        foreach (var child in Safe.ChildrenOf(body) ?? [])
-        {
-            if (!Safe.Read(child, static c => c.IsVisible, false))
-                continue;
+        var visible = (Safe.ChildrenOf(body) ?? []).Where(static c => Safe.Read(c, static e => e.IsVisible, false))
+            .ToList();
 
-            var text = Safe.Read(ChildAt(child, 0), static l => l?.Text, null);
+        return visible.FirstOrDefault(static c => string.Equals(
+                   Safe.Read(ChildAt(c, 0), static l => l?.Text, null)?.Trim(), "confirm",
+                   StringComparison.OrdinalIgnoreCase)) ??
+               visible.FirstOrDefault(IsButtonShaped);
+    }
 
-            if (string.Equals(text?.Trim(), "confirm", StringComparison.OrdinalIgnoreCase))
-                return child;
-        }
+    /// <summary>
+    /// Whether an element is shaped as the panel's confirm button: two children, the first a label (text, no children
+    /// of its own), the second spanning the element's own rectangle (the button's tooltip holder, hidden at the boss).
+    /// The only child of the panel's body so shaped in the dumps of 2026-11-19 (22:34:49 choosing, 22:37:09 at the
+    /// boss: [2,10], 221x52, its label "confirm" lowercase, which no ClientStrings row has, so the label's other
+    /// languages cannot be listed from the game's tables).
+    /// </summary>
+    private static bool IsButtonShaped(Element element)
+    {
+        var children = Safe.ChildrenOf(element);
 
-        return null;
+        if (children is not { Count: 2 })
+            return false;
+
+        var label = children[0];
+
+        if (string.IsNullOrWhiteSpace(Safe.Read(label, static l => l.Text, null)) ||
+            (Safe.ChildrenOf(label)?.Count ?? 0) != 0)
+            return false;
+
+        var rect = Safe.Read(element, static e => e.GetClientRectCache, default(RectangleF));
+        var cover = Safe.Read(children[1], static c => c.GetClientRectCache, default(RectangleF));
+
+        return rect.Width > 0f && Math.Abs(rect.X - cover.X) < 1f && Math.Abs(rect.Y - cover.Y) < 1f &&
+               Math.Abs(rect.Width - cover.Width) < 1f && Math.Abs(rect.Height - cover.Height) < 1f;
     }
 
     /// <summary>

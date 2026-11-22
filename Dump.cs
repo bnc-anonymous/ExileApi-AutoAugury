@@ -222,7 +222,12 @@ internal static class Dump
                      (state.HoverLift > 0f ? $"{state.HoverLift:0} px" : "not read (no card hovered)") +
                      ", Fate counter " + (state.Counter is { } counter
                          ? $"{counter.Collected}/{counter.InArea}"
-                         : "not read"));
+                         : "not read") +
+                     (!state.Visible
+                         ? ""
+                         : state.CardsFromWindow
+                             ? ", cards from the typed window"
+                             : ", cards from the element tree"));
 
         if (state.SummaryLines.Count > 0)
             b.AppendLine("  reward summary: " + string.Join(" | ", state.SummaryLines.Select(static l =>
