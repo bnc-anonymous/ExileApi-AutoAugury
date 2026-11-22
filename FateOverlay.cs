@@ -173,12 +173,12 @@ internal static class FateOverlay
     /// copies of one Fate; "no Fate is worth a slot by your weights" when cards are held but none is. Nothing is
     /// written with no card collected or placed (the user, 2026-11-22): the game's own counter beside the button says
     /// so (dump of 21:00:29 at a boss with none collected: [2,5] visible, its text "0/4"). It was right-aligned to the
-    /// button's left until 2026-11-22, where it covered the game's Fate counter ("4/4", [2,5] at 1022,745 145x37 beside the button at 1170,745 221x52,
-    /// dump of 2026-11-19 22:37:09; the user); under the button is free down to the collection row (y 797 to 849
-    /// there). When the placed cards allow
-    /// less than the best invocation, a red line under it says how much and why: "wrong order" when copies of one Fate
-    /// went in the wrong order, "not the best Fates" when a placed card is not among them; followed by "must take"
-    /// when what they lose is Must take weight ("not the best Fates: -100 must take"; InvocationGuide.MustTakeLost).
+    /// button's left until 2026-11-22, where it covered the game's Fate counter ("4/4", [2,5] at 1022,745 145x37 beside
+    /// the button at 1170,745 221x52, dump of 2026-11-19 22:37:09; the user); under the button is free down to the
+    /// collection row (y 797 to 849 there). When the placed cards allow less than the best invocation, a red line under
+    /// it says how much and why: "wrong order" when copies of one Fate went in the wrong order, "not the best Fates"
+    /// when a placed card is not among them; followed by "must take" when what they lose is Must take weight ("not the
+    /// best Fates: -100 must take"; InvocationGuide.MustTakeLost).
     /// </summary>
     public static void DrawGuide(Graphics graphics, InvocationGuide guide, FatesPanelState state)
     {
