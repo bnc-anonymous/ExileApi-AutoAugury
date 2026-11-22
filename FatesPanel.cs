@@ -52,8 +52,12 @@ internal sealed record FateCardReward(string Text, AuguryReward Reward, int Copi
 /// Incandescent at 05:35, the Houndmaster with Item Rarity of two at 06:14), and with nothing placed every card read
 /// active. Every card read active while choosing, and every slot card at the boss.
 /// </param>
+/// <param name="Selected">
+/// Whether the typed window says the card is selected (AuguryCardElement.IsSelected), as an offered card clicked and
+/// not yet confirmed is taken to be; false when read from the element tree, which has no such flag. Not yet measured.
+/// </param>
 internal sealed record FateCard(string Name, AuguryFate Fate, int? Tier, RectangleF Rect,
-    IReadOnlyList<FateCardReward> Rewards, bool Placed = false);
+    IReadOnlyList<FateCardReward> Rewards, bool Placed = false, bool Selected = false);
 
 /// <summary>What FatesPanel read: whether the panel is open, in which view, and the cards of its two rows.</summary>
 /// <param name="Visible">Whether the panel is open.</param>
@@ -325,8 +329,9 @@ internal sealed class FatesPanel
 
     /// <summary>
     /// The cards of a typed row (CardChoices or OwnedCards): each card's table Id resolved in the catalogue, its
-    /// outcomes by outcome Id with the copies they need (the outcome's tier), and whether it is placed. The window has
-    /// no card tier and no reward icon, so the tier reads null and the rewards' rectangles empty here.
+    /// outcomes by outcome Id with the copies they need (the outcome's tier), whether it is placed, and whether it is
+    /// selected. The window has no card tier and no reward icon, so the tier reads null and the rewards' rectangles
+    /// empty here.
     /// </summary>
     private static List<FateCard> TypedCardsOf(IEnumerable<AuguryCardElement> cards)
     {
@@ -364,7 +369,7 @@ internal sealed class FatesPanel
             // active, a collection card sitting in an invocation slot does not.
             list.Add(new FateCard(fate?.Name ?? id, fate, null,
                 Safe.Read(card, static c => c.GetClientRectCache, default(RectangleF)), rewards,
-                Safe.Read(card, static c => !c.IsActive, false)));
+                Safe.Read(card, static c => !c.IsActive, false), Safe.Read(card, static c => c.IsSelected, false)));
         }
 
         return list;
