@@ -151,8 +151,9 @@ internal static class RewardFamilies
     /// then set Divine Orbs (how many is not said) 300, a Sacred Orb 66, Orbs of Annulment 47 (the Id misspelt in the
     /// game's data, CurrencyOpulemtAnnulemntOrb), an Orb of Annulment 21, Rare Amulets with a Gem modifier 5.
     /// Saved settings from before this table are overwritten once (AutoAugury.ApplySettingsChanges, ConfigVersion 1).
-    /// The two-copy Currency Items (CurrencyHigh) 26, one above the one-copy (CurrencyLow, 25), the user, 2026-11-22;
-    /// it was 20. A player who set its weight keeps theirs.
+    /// The two-copy Currency Items and Gold weights swapped with the one-copy ones (the user, 2026-11-22: the "High"
+    /// ones, two copies for more, were weighted below the "Low"): CurrencyHigh 25 and CurrencyLow 20 (were 20 and 25),
+    /// GoldHigh, "hoards of Gold", 24 and GoldLow 19 (were 19 and 24). A player who set a weight keeps theirs.
     /// </summary>
     private static int DefaultWeightOf(string family) => family switch
     {
@@ -170,11 +171,11 @@ internal static class RewardFamilies
         "UniqueJewelleryHigh" => 45,
         "UniqueJewel" => 44,
         "UniqueJewelleryLow" => 43,
-        "CurrencyHigh" => 26,
-        "CurrencyLow" => 25,
-        "GoldLow" => 24,
+        "CurrencyHigh" => 25,
+        "GoldHigh" => 24,
         "CurrencyOpulentAnnulmentOrb" => 21,
-        "GoldHigh" => 19,
+        "CurrencyLow" => 20,
+        "GoldLow" => 19,
         "ThreadsHigh" => 17,
         "UniqueArmourHigh" => 16,
         "RarityHigh" or "UniqueWeaponHigh" => 15,
