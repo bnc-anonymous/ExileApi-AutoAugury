@@ -323,7 +323,8 @@ internal static class FateOverlay
     /// <summary>
     /// The reward legend under each offered card's icons (Display > Label rewards): the drop's name, with the modifier
     /// a rare item will carry, in icon order. Wrapped to a second line when three rewards do not fit, and kept above
-    /// the confirm button when a card sits over it.
+    /// the confirm button when a card sits over it. Named from the catalogue reward's (English) text where the reward
+    /// is known (RewardLabels reads English), so the legend reads the same in every client language.
     /// </summary>
     public static void DrawRewardLabels(Graphics graphics, FatesPanelState state)
     {
@@ -334,7 +335,8 @@ internal static class FateOverlay
 
         foreach (var card in state.Offered)
         {
-            var text = RewardLabels.Join(card.Rewards.Select(static r => RewardLabels.Of(r.Text)));
+            var text = RewardLabels.Join(card.Rewards.Select(static r =>
+                RewardLabels.Of(r.Reward?.Description ?? r.Text)));
 
             if (text.Length == 0)
                 continue;
@@ -356,7 +358,8 @@ internal static class FateOverlay
     /// <summary>
     /// The boss summary's legend, under the strip (Display > Label rewards): one line per reward the panel lists,
     /// "Threads 3x", named by RewardLabels and counted by the panel's own multiplier. The strip repeats an icon per
-    /// count, so this says in words what the icons only repeat.
+    /// count, so this says in words what the icons only repeat. A line's text is matched to the catalogue in any
+    /// language (AuguryCatalogueLookup.RewardShown) and named from the catalogue's English text where it matches.
     /// </summary>
     public static void DrawSummaryLegend(Graphics graphics, FatesPanelState state)
     {
@@ -373,7 +376,7 @@ internal static class FateOverlay
         for (var i = 0; i < state.SummaryLines.Count; i++)
         {
             var (multiplier, text) = state.SummaryLines[i];
-            var label = RewardLabels.Of(text);
+            var label = RewardLabels.Of(AuguryCatalogueLookup.RewardShown(text, 1)?.Description ?? text);
 
             if (label.Length == 0)
                 continue;
