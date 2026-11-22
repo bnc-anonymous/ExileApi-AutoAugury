@@ -167,7 +167,8 @@ internal static class FateOverlay
     /// button: what each pick adds in placing order, as placed so far ("weights: 15 + 15 + 5 = 35"), with "(any order)"
     /// when no two picks are copies of one Fate. When the placed cards allow less than the best invocation, a red line
     /// under it says how much and why: "wrong order" when copies of one Fate went in the wrong order, "not the best
-    /// Fates" when a placed card is not among them.
+    /// Fates" when a placed card is not among them; followed by "must take" when what they lose is Must take weight
+    /// ("not the best Fates: -100 must take"; InvocationGuide.MustTakeLost).
     /// </summary>
     public static void DrawGuide(Graphics graphics, InvocationGuide guide, FatesPanelState state)
     {
@@ -191,7 +192,8 @@ internal static class FateOverlay
             : $"weights: {string.Join(" + ", guide.Gains)} = {guide.Advice.Total}" +
               (guide.AnyOrder && guide.Gains.Count > 1 ? " (any order)" : "");
         var warning = guide.Cost > 0
-            ? $"{(guide.WrongOrder ? "wrong order" : "not the best Fates")}: -{guide.Cost}"
+            ? $"{(guide.WrongOrder ? "wrong order" : "not the best Fates")}: -{guide.Cost}" +
+              (guide.MustTakeLost ? " must take" : "")
             : null;
 
         // Right-aligned to the left of the confirm button, centred on it; under the slots when it cannot be read.

@@ -27,8 +27,9 @@ internal static class DevelopmentNotice
     /// </summary>
     private static readonly string[] KnownLimits =
     [
-        "Must take rewards are always picked first, except against other Must take rewards. By default these are " +
-        "Hinekora's Lock, Mirror Shard, Reflecting Mist, Fracturing Orb and Divine Orbs.",
+        "Must take rewards are always picked first, except against other Must take rewards, and claimed first at " +
+        "the boss. By default these are Hinekora's Lock, Mirror Shard, Reflecting Mist, Fracturing Orb and Divine " +
+        "Orbs.",
         "The default weights are based on poe.ninja prices from 2026-11-19, with a Divine Orb worth 100.",
         "Scores include the chance of getting another copy of a Fate later. This assumes every Fate of the " +
         "Cauldron's faction is equally likely to be offered, and that a later copy has the same rewards as your " +

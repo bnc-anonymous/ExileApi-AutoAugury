@@ -287,6 +287,7 @@ internal static class WeightTables
             ImGui.SetTooltip("Must take: decides the pick before the weights do.\n" +
                              "With none held, the card with the weightiest Must take reward;\n" +
                              "with one held, the card that adds most to the Must take rewards.\n" +
+                             "At the boss, the advice claims Must take rewards first.\n" +
                              "Framed purple on the cards.");
     }
 
