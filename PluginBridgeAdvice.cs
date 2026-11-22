@@ -28,7 +28,9 @@ namespace AutoAugury;
 /// Rectangles are in client pixels (Element.GetClientRectCache); empty when not visible. Fetched with
 /// GameController.PluginBridge.GetMethod&lt;Func&lt;...&gt;&gt;(name), the tuple written unnamed in the type; null
 /// until AutoAugury has started. "Selected" (done while choosing) is the typed window's IsSelected (FateCard.Selected,
-/// measured 2026-11-22). AutoAugury itself still sends no input.
+/// measured 2026-11-22). While choosing, a Ctrl+click on a card picks it at once, without the confirm button (the
+/// user, 2026-11-22; not measured by the plugin), so the order's one card can be taken in one click. AutoAugury itself
+/// still sends no input.
 /// </summary>
 internal static class PluginBridgeAdvice
 {
