@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using ExileCore;
 using ExileCore.PoEMemory;
+using ExileCore.PoEMemory.Elements;
 using RectangleF = SharpDX.RectangleF;
 
 namespace AutoAugury;
@@ -80,6 +81,15 @@ internal sealed record FatesPanelState(bool Visible, string Title, IReadOnlyList
     RectangleF CloseButton, float HoverLift = 0f, FateCounter Counter = null)
 {
     public static readonly FatesPanelState Closed = new(false, "", [], [], [], default, default);
+
+    /// <summary>
+    /// The boss panel's reward summary as text ("3x &lt;reward&gt;" per reward, FateSummaryText.Parse): what the summary
+    /// strip's icons stand for and the multiplier the game applies. Empty while choosing.
+    /// </summary>
+    public IReadOnlyList<(int Multiplier, string Text)> SummaryLines { get; init; } = [];
+
+    /// <summary>The rectangle the summary strip's visible icons span; empty when the strip is not shown.</summary>
+    public RectangleF SummaryRect { get; init; }
 
     /// <summary>Whether the panel offers a Cauldron's Fates to choose from.</summary>
     public bool ChoosingFate => Visible && AuguryCatalogueLookup.IsChoosingTitle(Title);
@@ -167,7 +177,7 @@ internal sealed class FatesPanel
     /// </summary>
     public void Forget() => _panel = null;
 
-    public FatesPanelState Read(GameController gc)
+    public FatesPanelState Read(GameController gc, bool forceElementTree = false)
     {
         var panel = PanelOf(gc);
 
@@ -177,20 +187,242 @@ internal sealed class FatesPanel
         var body = ChildAt(panel, 2);
 
         var title = TitleOf(panel);
-        var top = CardsOf(ChildAt(body, 6, 0));
-        var bottom = CardsOf(ChildAt(body, 7, 0));
+
+        if (!forceElementTree && ReadFromWindow(gc, panel, body, title) is { } typed)
+            return typed;
+
+        var rows = CardRowsOf(body);
+        var top = CardsOf(rows.Count > 0 ? rows[0] : null);
+        var bottom = CardsOf(rows.Count > 1 ? rows[1] : null);
         var choosing = AuguryCatalogueLookup.IsChoosingTitle(title);
         var (offered, collection) = WithAreaTier(top.Cards, bottom.Cards, choosing);
 
         _hoverLift = Math.Max(_hoverLift, Math.Max(top.Lift, bottom.Lift));
 
-        var counterElement = ChildAt(body, 5, 0);
-        var counter = Safe.Read(counterElement, static c => c?.IsVisible ?? false, false)
-            ? FateCounter.Parse(TextOf(counterElement))
-            : null;
+        var summary = SummaryOf(ChildAt(body, 8));
 
-        return new FatesPanelState(true, title, offered, collection, top.Slots, VisibleRectOf(ChildAt(body, 10)),
-            VisibleRectOf(ChildAt(panel, 3)), _hoverLift, counter);
+        return new FatesPanelState(true, title, offered, collection, top.Slots,
+            VisibleRectOf(ConfirmButtonOf(body)), VisibleRectOf(ChildAt(panel, 3)), _hoverLift, CounterOf(body))
+        {
+            SummaryLines = summary.Lines,
+            SummaryRect = summary.Rect,
+        };
+    }
+
+    /// <summary>
+    /// The panel read through the HUD's typed window (IngameUi.AuguryFateWindow): the offer and the collection as cards
+    /// with their table Ids and outcome Ids, so nothing the plugin scores comes from a child index or matched text.
+    /// Null when the window is missing or reads empty - the element tree answers then. The title, the rectangles, the
+    /// buttons and the summary still come from the elements: the typed window has none of those.
+    /// </summary>
+    private static FatesPanelState ReadFromWindow(GameController gc, Element panel, Element body, string title)
+    {
+        var window = Safe.Read(gc, static g => g.IngameState?.IngameUi?.AuguryFateWindow, null);
+
+        if (window == null || !Safe.Read(window, static w => w.IsVisible, false))
+            return null;
+
+        var choices = Safe.Read(window, static w => w.CardChoices, null);
+        var owned = Safe.Read(window, static w => w.OwnedCards, null);
+        var offered = CardsOf(choices);
+        var collection = CardsOf(owned);
+
+        // An empty typed read on a visibly open panel means the type went stale: let the element tree answer.
+        if (offered.Count == 0 && collection.Count == 0)
+            return null;
+
+        var slots = new List<RectangleF>();
+
+        foreach (var choice in choices ?? [])
+        {
+            var rect = Safe.Read(choice, static c => c.GetClientRectCache, default(RectangleF));
+
+            if (rect.Width > 0f && rect.Height > 0f)
+                slots.Add(rect);
+        }
+
+        var summary = SummaryOf(ChildAt(body, 8));
+
+        return new FatesPanelState(true, title, offered, collection, slots, VisibleRectOf(ConfirmButtonOf(body)),
+            VisibleRectOf(ChildAt(panel, 3)))
+        {
+            SummaryLines = summary.Lines,
+            SummaryRect = summary.Rect,
+            Counter = CounterOf(body),
+        };
+    }
+
+    /// <summary>
+    /// The cards of a typed row (CardChoices or OwnedCards): each card's table Id resolved in the catalogue, its
+    /// outcomes by outcome Id with the copies they need (the outcome's tier), and whether the window says it is
+    /// selected. The card's own tier is not exposed by the typed window, so it reads null here.
+    /// </summary>
+    private static List<FateCard> CardsOf(IEnumerable<AuguryCardElement> cards)
+    {
+        var list = new List<FateCard>();
+
+        foreach (var card in cards ?? [])
+        {
+            // An empty slot keeps the last card it showed, so the window's own IsCardPresent is what says a card is
+            // really there: at the boss with nothing invoked, all three slot widgets still name stale cards.
+            if (!Safe.Read(card, static c => c.IsCardPresent, false))
+                continue;
+
+            var id = Safe.Read(card, static c => c.Card?.Id, null);
+
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+
+            var fate = AuguryCatalogueLookup.FateNamed(id);
+            var rewards = new List<FateCardReward>();
+
+            foreach (var outcome in Safe.Read(card, static c => c.Rewards, null) ?? [])
+            {
+                var outcomeId = Safe.Read(outcome, static o => o.Id, null);
+
+                if (string.IsNullOrWhiteSpace(outcomeId))
+                    continue;
+
+                var text = Safe.Read(outcome, static o => o.Description, "") ?? "";
+                var copies = Safe.Read(outcome, static o => o.Tier, 1);
+
+                rewards.Add(new FateCardReward(text, AuguryCatalogueLookup.RewardById(outcomeId), copies));
+            }
+
+            // Placed reads as not active, the flag the element reader has used since 2026-11-14: an offer card reads
+            // active, a collection card sitting in an invocation slot does not.
+            list.Add(new FateCard(fate?.Name ?? id, fate, null,
+                Safe.Read(card, static c => c.GetClientRectCache, default(RectangleF)), rewards,
+                Safe.Read(card, static c => !c.IsActive, false)));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// The panel's card rows, top down: a body child holding a row of cards, the offer (or the invocation slots at the
+    /// boss) first, the collection second. Found by the cards' shape rather than by index, so a patch that inserts an
+    /// element above them - as 3.30.0d did with the Fate counter - moves nothing the reader depends on. The fallback
+    /// when the typed window is unavailable.
+    /// </summary>
+    private static List<Element> CardRowsOf(Element body)
+    {
+        var rows = new List<Element>();
+
+        foreach (var holder in Safe.ChildrenOf(body) ?? [])
+        {
+            var row = ChildAt(holder, 0);
+
+            if (row == null || !IsCardRow(row))
+                continue;
+
+            rows.Add(row);
+
+            if (rows.Count == 2)
+                break;
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Whether an element holds cards: one child whose child 0,0 has a card's content - 9 or more children, a name at
+    /// [4] and the reward icons at [8]. The rows' leftover cards count, hidden or not, as the game keeps them.
+    /// </summary>
+    private static bool IsCardRow(Element row)
+    {
+        foreach (var card in Safe.ChildrenOf(row) ?? [])
+        {
+            var content = ChildAt(card, 0, 0);
+
+            if (content == null || (Safe.ChildrenOf(content)?.Count ?? 0) < 9)
+                continue;
+
+            if (ChildAt(content, 4) != null && ChildAt(content, 8) != null)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The confirm button: the body's visible child whose own child 0 reads "confirm", the button's label. Empty when
+    /// none does, and the invocation guide's hint goes under the slots instead of beside the button.
+    /// </summary>
+    private static Element ConfirmButtonOf(Element body)
+    {
+        foreach (var child in Safe.ChildrenOf(body) ?? [])
+        {
+            if (!Safe.Read(child, static c => c.IsVisible, false))
+                continue;
+
+            var text = Safe.Read(ChildAt(child, 0), static l => l?.Text, null);
+
+            if (string.Equals(text?.Trim(), "confirm", StringComparison.OrdinalIgnoreCase))
+                return child;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The Fate counter the panel shows ("3/3"): the body child whose own child reads two numbers around a slash.
+    /// Null when none does (an older client, or a moved element).
+    /// </summary>
+    private static FateCounter CounterOf(Element body)
+    {
+        foreach (var holder in Safe.ChildrenOf(body) ?? [])
+        {
+            var text = Safe.Read(ChildAt(holder, 0), static e => e?.Text, null);
+
+            if (text != null && FateCounter.Parse(text) is { } counter)
+                return counter;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The summary strip's text entries and the rectangle its visible icons span. The strip's own element holds no
+    /// text: the long line is one of its children (read past Element.Text's 256-character stop), the icons sit in two
+    /// groups of children below it.
+    /// </summary>
+    private static (List<(int Multiplier, string Text)> Lines, RectangleF Rect) SummaryOf(Element summary)
+    {
+        var lines = new List<(int Multiplier, string Text)>();
+        var rect = default(RectangleF);
+        var any = false;
+
+        if (summary == null)
+            return (lines, rect);
+
+        foreach (var child in Safe.ChildrenOf(summary) ?? [])
+        {
+            var raw = Safe.Read(child, static c => c.Text, null);
+
+            if (!string.IsNullOrWhiteSpace(raw) && raw.Contains('x'))
+                lines.AddRange(FateSummaryText.Parse(Safe.Read(child, static c => c.GetText(MostTextLength), null)));
+
+            foreach (var icon in Safe.ChildrenOf(child) ?? [])
+            {
+                if (!Safe.Read(icon, static i => i.IsVisible, false))
+                    continue;
+
+                var iconRect = Safe.Read(icon, static i => i.GetClientRectCache, default(RectangleF));
+
+                if (iconRect.Width <= 0f || iconRect.Height <= 0f)
+                    continue;
+
+                rect = any
+                    ? new RectangleF(Math.Min(rect.X, iconRect.X), Math.Min(rect.Y, iconRect.Y),
+                        Math.Max(rect.Right, iconRect.Right) - Math.Min(rect.X, iconRect.X),
+                        Math.Max(rect.Bottom, iconRect.Bottom) - Math.Min(rect.Y, iconRect.Y))
+                    : iconRect;
+                any = true;
+            }
+        }
+
+        return (lines, rect);
     }
 
     /// <summary>
@@ -260,6 +492,22 @@ internal sealed class FatesPanel
 
         return AuguryCatalogueLookup.IsChoosingTitle(title) || AuguryCatalogueLookup.IsInvokingTitle(title);
     }
+
+    /// <summary>
+    /// Whether an open panel read nothing: the panel always shows card frames, so an open read with no slots and no
+    /// cards means the client's layout moved and the finders no longer land. The Tick warns on repeats of this.
+    /// </summary>
+    public static bool ReadsEmpty(FatesPanelState state) =>
+        state != null && state.Visible && state.TopRowSlots.Count == 0 && state.Offered.Count == 0 &&
+        state.Collection.Count == 0;
+
+    /// <summary>
+    /// Whether the panel offers Fates to choose from but no offered card read: the offer row was not found, which is
+    /// what a layout change does (2026-11-19: a counter inserted above the rows left the cards reading as the
+    /// collection, so ReadsEmpty stayed quiet while the overlay drew nothing).
+    /// </summary>
+    public static bool ReadsNoOffers(FatesPanelState state) =>
+        state != null && state.ChoosingFate && state.Offered.Count == 0;
 
     /// <summary>The text of child 2's child 3, where the Fates panel has its title; null when there is none.</summary>
     private static string TitleOf(Element panel) => Safe.Read(ChildAt(panel, 2, 3), static t => t?.Text, null);

@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using ExileCore;
 using ExileCore.Shared.Nodes;
+
+[assembly: InternalsVisibleTo("AutoAugury.Tests")]
 
 namespace AutoAugury;
 
@@ -21,6 +24,9 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
 {
     /// <summary>How often the Fates panel is read, in ms. Chosen: the choice is made at human speed.</summary>
     private const int PanelReadIntervalMs = 100;
+
+    /// <summary>100 ms reads after which an open-but-empty panel, or a choosing panel with no offers, is reported.</summary>
+    private const int EmptyPanelWarningAfter = 50;
 
     /// <summary>
     /// The plugin's place in ExileCore's plugin order (BaseSettingsPlugin.Order): 5001, the user's choice, so it runs
@@ -50,6 +56,11 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
     private IReadOnlyList<FateScore> _scores = [];
     private InvocationGuide _guide = InvocationGuide.None;
     private (int Current, double Total) _cauldronProgress;
+
+    // Empty open-panel reads in a row, and choosing reads with no offered card in a row: the warnings fire once the
+    // panel has read so for about five seconds (a patch moving the rows is what they are for).
+    private int _emptyPanelReads;
+    private int _noOfferReads;
 
     public AutoAugury() => Order = PluginOrder;
 
@@ -116,12 +127,15 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
             _sincePanelRead.Restart();
 
             var areaLevel = Safe.Read(GameController, static g => g.Area.CurrentArea.RealLevel, 0);
-            var resolution = NewRewardRegistry.Resolve(_fatesPanel.Read(GameController), Settings.Rewards, areaLevel,
-                true);
+            var resolution = NewRewardRegistry.Resolve(
+                _fatesPanel.Read(GameController, Settings.Debug.ElementTreePanelRead.Value), Settings.Rewards,
+                areaLevel, true);
             var state = resolution.State;
 
             CatalogueWarnings.Update(resolution, Settings.Rewards);
             _panelState = state;
+            NoteEmptyPanel(state);
+            NoteNoOffers(state);
 
             _scores = state.ChoosingFate
                 ? FateScoring.Score(state, Settings,
@@ -142,6 +156,43 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
         _panelState = FatesPanelState.Closed;
         _scores = [];
         _guide = InvocationGuide.None;
+        _emptyPanelReads = 0;
+        _noOfferReads = 0;
+    }
+
+    /// <summary>
+    /// Counts open-but-empty panel reads: the panel always shows card frames, so repeats mean the client's layout
+    /// moved and the finders no longer land. Warns once per stretch, pointing at the dump.
+    /// </summary>
+    private void NoteEmptyPanel(FatesPanelState state)
+    {
+        if (!FatesPanel.ReadsEmpty(state))
+        {
+            _emptyPanelReads = 0;
+            return;
+        }
+
+        if (++_emptyPanelReads == EmptyPanelWarningAfter)
+            DebugWindow.LogMsg("[AutoAugury] The Fates panel is open but no cards read. A patch may have moved " +
+                "the panel; take Debug > Write a dump now and check the element tree.", 10f);
+    }
+
+    /// <summary>
+    /// Counts choosing reads that offered nothing: the panel always offers Fates while its title reads "Fates", so
+    /// repeats mean the offer row was not found and the cards that did read were the collection. The overlay would
+    /// draw nothing and no other warning would fire, which is what made the 2026-11-19 patch silent.
+    /// </summary>
+    private void NoteNoOffers(FatesPanelState state)
+    {
+        if (!FatesPanel.ReadsNoOffers(state))
+        {
+            _noOfferReads = 0;
+            return;
+        }
+
+        if (++_noOfferReads == EmptyPanelWarningAfter)
+            DebugWindow.LogMsg("[AutoAugury] The Fates panel offers Fates but no offered card read. A patch may " +
+                "have inserted an element above the offer row; take Debug > Write a dump now and check the tree.", 10f);
     }
 
     /// <summary>
@@ -180,7 +231,10 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
         // First, so the panel's marks go over the large map's icons.
         if (display.DrawLargerMinimapIcon)
             CauldronMapIcons.Draw(Graphics, GameController, Cauldrons.Cauldrons, display.MinimapIconSize.Value,
-                _panelState.Visible);
+                _panelState.Visible, display.MarkOwedIcon.Value);
+
+        if (display.MarkOwedInWorld)
+            CauldronWorldMarker.Draw(Graphics, GameController, Cauldrons.Cauldrons, _panelState.Visible, display);
 
         if (display.ShowScores)
         {
@@ -188,6 +242,12 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
 
             if (_panelState.ChoosingFate)
                 FateOverlay.DrawCauldronProgress(Graphics, _panelState, _cauldronProgress);
+        }
+
+        if (display.LabelRewards)
+        {
+            FateOverlay.DrawRewardLabels(Graphics, _panelState);
+            FateOverlay.DrawSummaryLegend(Graphics, _panelState);
         }
 
         if (display.ShowInvocationAdvice && _panelState.InvokingFates)

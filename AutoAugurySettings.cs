@@ -264,6 +264,68 @@ public class DisplaySettings
     /// </summary>
     [Menu("Minimap icon size")]
     public RangeNode<int> MinimapIconSize { get; set; } = new(40, 8, 128);
+
+    /// <summary>
+    /// Whether the Cauldron whose choice waits is framed on the large map in the overlay's yellow: the one you can
+    /// pick from now, as opposed to the ones still to come.
+    /// </summary>
+    [Menu("Mark owed Cauldron icon")]
+    public ToggleNode MarkOwedIcon { get; set; } = new(true);
+
+    /// <summary>
+    /// Whether the Cauldron whose choice waits is also marked in the world: a ring on the ground at its base, a beam
+    /// above it and a frame with "READY" at its top. Hidden while the Fates panel is open, where the player is already
+    /// at it. See CauldronWorldMarker.
+    /// </summary>
+    [Menu("Mark owed Cauldron in the world")]
+    public ToggleNode MarkOwedInWorld { get; set; } = new(true);
+
+    /// <summary>The heading the world marker's controls are drawn under.</summary>
+    [JsonIgnore]
+    public CustomNode WorldMarkerGroup { get; set; } = Section.Of("Owed Cauldron in the world");
+
+    /// <summary>
+    /// Whether the frame is drawn around the Cauldron. It is sized in pixels, so it stays the same size at any
+    /// distance; the ring and the beam stay in the world.
+    /// </summary>
+    [Menu("Draw frame")]
+    public ToggleNode WorldMarkerFrame { get; set; } = new(true);
+
+    /// <summary>The frame's width in pixels at the Cauldron's base.</summary>
+    [Menu("Frame width")]
+    public RangeNode<int> WorldMarkerFrameWidth { get; set; } = new(110, 40, 400);
+
+    /// <summary>The frame's height in pixels above the Cauldron's base.</summary>
+    [Menu("Frame height")]
+    public RangeNode<int> WorldMarkerFrameHeight { get; set; } = new(150, 60, 600);
+
+    /// <summary>The frame's stroke width in pixels.</summary>
+    [Menu("Frame thickness")]
+    public RangeNode<int> WorldMarkerFrameThickness { get; set; } = new(3, 1, 8);
+
+    /// <summary>Whether the ring on the ground is drawn, which shows the spot even where the terrain slopes.</summary>
+    [Menu("Draw ground ring")]
+    public ToggleNode WorldMarkerRing { get; set; } = new(true);
+
+    /// <summary>The ground ring's radius in world units (the player is about one unit wide).</summary>
+    [Menu("Ring radius")]
+    public RangeNode<float> WorldMarkerRingRadius { get; set; } = new(6f, 1f, 20f);
+
+    /// <summary>Whether the beam of stacked rings is drawn above the Cauldron.</summary>
+    [Menu("Draw beam")]
+    public ToggleNode WorldMarkerBeam { get; set; } = new(true);
+
+    /// <summary>The beam's height in world units.</summary>
+    [Menu("Beam height")]
+    public RangeNode<float> WorldMarkerBeamHeight { get; set; } = new(10f, 1f, 40f);
+
+    /// <summary>
+    /// Whether rewards are named on the panel: a legend under each offered card's icons ("Belt:Elem"), and, at the
+    /// boss, one line per reward under the summary strip with the panel's multiplier ("Threads 3x"). See
+    /// FateOverlay.DrawRewardLabels and DrawSummaryLegend.
+    /// </summary>
+    [Menu("Label rewards")]
+    public ToggleNode LabelRewards { get; set; } = new(true);
 }
 
 public class DebugSettings
@@ -342,4 +404,13 @@ public class DebugSettings
         "Also walks hidden elements inside open panels.\n" +
         "Closed panels get one line each either way.")]
     public ToggleNode DumpHiddenElements { get; set; } = new(true);
+
+    /// <summary>
+    /// Reads the Fates panel from the element tree even where the HUD's typed window (IngameUi.AuguryFateWindow) is
+    /// available. Off by default; on, it keeps the fallback path in use so a stale typed window cannot go unnoticed,
+    /// and the dump can compare the two.
+    /// </summary>
+    [Menu("Read the Fates panel from the element tree",
+        "Uses the fallback reader even where the HUD's typed window works.")]
+    public ToggleNode ElementTreePanelRead { get; set; } = new(false);
 }

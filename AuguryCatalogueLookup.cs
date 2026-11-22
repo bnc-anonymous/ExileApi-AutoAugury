@@ -69,6 +69,15 @@ internal static class AuguryCatalogueLookup
         }
     }
 
+    /// <summary>
+    /// The catalogue reward with that table Id ("WeaponTransformPhysical1"), or null when the catalogue does not have
+    /// it. For the cards read through the HUD's typed window: the client hands over the outcome row's Id, so no text
+    /// has to match. A row the catalogue lacks (a patch's new reward) comes back null and NewRewardRegistry learns it
+    /// by text, as before.
+    /// </summary>
+    public static AuguryReward RewardById(string id) =>
+        id == null ? null : RewardsById.GetValueOrDefault(id);
+
     private static Dictionary<string, AuguryFate> BuildFatesByName()
     {
         var byName = new Dictionary<string, AuguryFate>(StringComparer.OrdinalIgnoreCase);
