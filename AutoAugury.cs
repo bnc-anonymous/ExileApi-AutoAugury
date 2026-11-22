@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows.Forms;
 using ExileCore;
 using ExileCore.Shared.Nodes;
+using RectangleF = SharpDX.RectangleF;
 
 namespace AutoAugury;
 
@@ -72,8 +74,27 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
         NewRewardRegistry.Tidy(Settings.Rewards);
         Settings.Rewards.ForgetWeightsAtDefault();
         CauldronMapIcons.LoadIcons(Graphics, DirectoryFullName);
+        RegisterAdviceForOtherPlugins();
 
         return true;
+    }
+
+    /// <summary>
+    /// Saves the advice methods with ExileCore's PluginBridge for other plugins to fetch by name (PluginBridgeAdvice).
+    /// The advice is read from the fields the Tick publishes, so it is the overlay's.
+    /// </summary>
+    private void RegisterAdviceForOtherPlugins()
+    {
+        var bridge = Safe.Read(GameController, static g => g.PluginBridge, null);
+
+        if (bridge == null)
+            return;
+
+        bridge.SaveMethod(PluginBridgeAdvice.InterfaceVersionMethod,
+            (Func<int>)(static () => PluginBridgeAdvice.InterfaceVersion));
+        bridge.SaveMethod(PluginBridgeAdvice.AdviceMethod,
+            (Func<(bool Ready, bool Invoking, string Fate, RectangleF Card, RectangleF Confirm)>)(() =>
+                PluginBridgeAdvice.Of(Settings.Enable.Value, _panelState, _scores, _guide)));
     }
 
     /// <summary>
