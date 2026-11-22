@@ -299,11 +299,13 @@ internal static class Dump
         var guide = InvocationAdvisor.GuideFor(state, settings);
         var advice = guide.Advice;
 
-        var why = guide.WrongOrder ? "wrong order" : "not the best Fates";
+        var why = (guide.WrongOrder ? "wrong order" : "not the best Fates") +
+                  (guide.MustTakeLost ? ", in Must take weight" : "");
 
         var uncertain = InvocationAdvisor.CandidatesOf(state, settings).PlacedCopyUncertain;
 
         b.AppendLine($"  invocation advice for {advice.Slots} slots, value {advice.Total}" +
+                     $"{(advice.ClaimedMustTake > 0 ? $", claims {advice.ClaimedMustTake} Must take weight" : "")}" +
                      $"{(guide.AnyOrder ? ", any order" : "")}" +
                      $"{(guide.AnyOrderLeft ? ", the rest in any order" : "")}" +
                      (guide.Cost > 0 ? $", placed cards cost {guide.Cost} ({why})" : "") +

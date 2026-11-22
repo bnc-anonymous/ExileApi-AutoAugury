@@ -19,7 +19,8 @@ internal sealed record FateGroup(IReadOnlyList<FateCard> Copies)
 
 /// <summary>
 /// What an invocation is worth by the player's weights: the rules InvocationAdvisor, FateScoring and CopyPotential
-/// share, as the boss panel's reward summary counts rewards ([2,7]; dumps of 2026-11-14 05:35:23 and 05:35:25).
+/// share, as the boss panel's reward summary counts rewards ([2,7]; dumps of 2026-11-14 05:35:23 and 05:35:25). The
+/// Must take rewards are also counted on their own (ClaimedMustTakeValue, MustTakeValue), since they come first.
 ///
 /// Each Fate invoked counts its first copy's rewards, once each, or three times each when a second copy empowers it
 /// (the panel: "tripling the rewards granted by it and upgrading its tier, but nullifying the rewards of the Fate in
@@ -61,13 +62,24 @@ internal static class FateValues
     /// What an invocation holds of the Must take rewards (RewardSettings.IsMustTake), for MustTakeRule: each one's
     /// count as InvocationValue counts it, divided by the copies it needs without rounding down, times its weight. So
     /// one copy of a three-copy reward holds a third of its weight and a pair all of it, and pairing a held Must take
-    /// Fate raises it from a third to the whole. Not what the boss pays: a lone copy of a three-copy reward claims
-    /// nothing there.
+    /// Fate raises it from a third to the whole. Not what the boss pays (ClaimedMustTakeValue): a lone copy of a
+    /// three-copy reward claims nothing there.
     /// </summary>
     public static double MustTakeValue(IEnumerable<FateGroup> groups, AutoAugurySettings settings) =>
         CountsOf(groups.ToList()).Values
             .Where(e => settings.Rewards.IsMustTake(e.Reward.Family))
             .Sum(e => (double)e.Count / e.Needed * settings.Rewards.WeightOf(e.Reward.Family));
+
+    /// <summary>
+    /// What an invocation claims of the Must take rewards at the boss: InvocationValue's sum over the Must take rewards
+    /// alone, each claimed once per the copies it needs, rounded down, times its weight. So a lone copy of a two-copy
+    /// Divine Orb claims nothing, and a copy on each of two Fates claims one. InvocationAdvisor compares invocations
+    /// by this first.
+    /// </summary>
+    public static int ClaimedMustTakeValue(IEnumerable<FateGroup> groups, AutoAugurySettings settings) =>
+        CountsOf(groups.ToList()).Values
+            .Where(e => settings.Rewards.IsMustTake(e.Reward.Family))
+            .Sum(e => e.Count / e.Needed * settings.Rewards.WeightOf(e.Reward.Family));
 
     /// <summary>
     /// Each reward's count over the groups' first copies (EmpoweredMultiple for a Fate with two or more copies, 1 for

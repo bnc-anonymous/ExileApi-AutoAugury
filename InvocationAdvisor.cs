@@ -36,7 +36,14 @@ internal sealed record InvocationCandidates(IReadOnlyList<FateCard> Cards, IRead
 /// Null when all are placed.
 /// </param>
 /// <param name="Gains">What each pick adds when placed in the advice's order (placed ones first, as placed).</param>
-/// <param name="Cost">How much less the placed cards allow than the best invocation without them; 0 when none.</param>
+/// <param name="Cost">
+/// How much less the placed cards allow than the best invocation without them; 0 when none. In Must take weight when
+/// MustTakeLost, else in weights.
+/// </param>
+/// <param name="MustTakeLost">
+/// Whether the placed cards claim less of the Must take rewards than the best invocation without them; Cost is then the
+/// Must take weight lost (InvocationAdvice.ClaimedMustTake), whatever the weights gain.
+/// </param>
 /// <param name="WrongOrder">
 /// Whether the cost comes from order alone: every placed card is in the best invocation, but copies of one Fate went
 /// in the wrong order. When false and Cost is above 0, a placed card is not among the best Fates.
@@ -48,9 +55,10 @@ internal sealed record InvocationCandidates(IReadOnlyList<FateCard> Cards, IRead
 /// each copy pays.
 /// </param>
 internal sealed record InvocationGuide(InvocationAdvice Advice, InvocationPick Next, IReadOnlyList<int> Gains, int Cost,
-    bool WrongOrder, bool AnyOrder, IReadOnlyList<InvocationPick> Remaining, bool AnyOrderLeft)
+    bool MustTakeLost, bool WrongOrder, bool AnyOrder, IReadOnlyList<InvocationPick> Remaining, bool AnyOrderLeft)
 {
-    public static readonly InvocationGuide None = new(InvocationAdvice.None, null, [], 0, false, true, [], true);
+    public static readonly InvocationGuide None =
+        new(InvocationAdvice.None, null, [], 0, false, false, true, [], true);
 
     /// <summary>What the pick adds when placed in the advice's order; 0 for a card not in it.</summary>
     public int GainOf(InvocationPick pick) =>
@@ -60,10 +68,13 @@ internal sealed record InvocationGuide(InvocationAdvice Advice, InvocationPick N
     public bool IsPlaced(InvocationPick pick) => !Remaining.Any(r => ReferenceEquals(r, pick));
 }
 
-/// <summary>The best invocation found: its picks in placing order, its value, the slots it was chosen for.</summary>
-internal sealed record InvocationAdvice(IReadOnlyList<InvocationPick> Picks, int Total, int Slots)
+/// <summary>
+/// The best invocation found: its picks in placing order, its value by the weights (Total), the Must take weight it
+/// claims (FateValues.ClaimedMustTakeValue; counted in Total too), the slots it was chosen for.
+/// </summary>
+internal sealed record InvocationAdvice(IReadOnlyList<InvocationPick> Picks, int Total, int ClaimedMustTake, int Slots)
 {
-    public static readonly InvocationAdvice None = new([], 0, 0);
+    public static readonly InvocationAdvice None = new([], 0, 0, 0);
 
     /// <summary>The pick for a card, or null when the card is not in the invocation.</summary>
     public InvocationPick PickOf(FateCard card) => Picks.FirstOrDefault(p => ReferenceEquals(p.Card, card));
@@ -80,6 +91,12 @@ internal sealed record InvocationAdvice(IReadOnlyList<InvocationPick> Picks, int
 /// reward is claimed once per the copies it needs. So of a Fate's copies the better go first and third and the weakest
 /// second, which is why the order matters; the order between different Fates does not, so they are placed by what
 /// they add. A Fate whose weight makes it worth less than nothing is left out, leaving a slot empty.
+///
+/// The Must take rewards come first (RewardSettings.IsMustTake): of two invocations, the one claiming more Must take
+/// weight (FateValues.ClaimedMustTakeValue) is the better whatever their values, and only on a tie does the value
+/// decide; the placing orders of a Fate's copies are compared the same way. The weights alone, as before 2026-11-22,
+/// advised a pair of Black Frost and a Tempest over the Sadist and Tempest whose two-copy Divine Orbs claim one (a
+/// player's screenshot): a Divine Orb's weight, 100, is less than a strong pair adds.
 ///
 /// Cards already placed are fixed: they are in every set tried, they come first in the order, in slot order, and a
 /// Fate's placed copies keep their places among its copies (the first placed is the one the second empowers), whatever
@@ -168,14 +185,19 @@ internal static class InvocationAdvisor
         var candidates = CandidatesOf(state, settings);
         var advice = Best(candidates.Cards, slots, settings, candidates.Placed);
         var cost = 0;
+        var mustTakeLost = false;
         var wrongOrder = false;
 
-        // No warning when which copy went in cannot be told: it could be a false one.
+        // No warning when which copy went in cannot be told: it could be a false one. The best invocation claims at
+        // least as much Must take weight as the advice, and on a tie is worth at least as much.
         if (candidates.Placed.Count > 0 && !candidates.PlacedCopyUncertain)
         {
             var unconstrained = Best(candidates.Cards, slots, settings);
 
-            cost = Math.Max(0, unconstrained.Total - advice.Total);
+            mustTakeLost = unconstrained.ClaimedMustTake > advice.ClaimedMustTake;
+            cost = mustTakeLost
+                ? unconstrained.ClaimedMustTake - advice.ClaimedMustTake
+                : Math.Max(0, unconstrained.Total - advice.Total);
             wrongOrder = cost > 0 &&
                          candidates.Placed.All(p => unconstrained.Picks.Any(u => ReferenceEquals(u.Card, p)));
         }
@@ -191,7 +213,7 @@ internal static class InvocationAdvisor
             ? remaining.MaxBy(p => p.Order >= 1 && p.Order <= gains.Count ? gains[p.Order - 1] : 0)
             : remaining.FirstOrDefault();
 
-        return new InvocationGuide(advice, next, gains, cost, wrongOrder,
+        return new InvocationGuide(advice, next, gains, cost, mustTakeLost, wrongOrder,
             advice.Picks.All(static p => p.Empowers == null), remaining, anyOrderLeft);
     }
 
@@ -217,7 +239,8 @@ internal static class InvocationAdvisor
     }
 
     /// <summary>
-    /// The best invocation of at most slots cards from cards, keeping the placed cards (which must be among cards).
+    /// The best invocation of at most slots cards from cards, keeping the placed cards (which must be among cards):
+    /// the most Must take weight claimed, then the most value (IsBetter).
     /// </summary>
     public static InvocationAdvice Best(IReadOnlyList<FateCard> cards, int slots, AutoAugurySettings settings,
         IReadOnlyList<FateCard> placed = null)
@@ -225,7 +248,7 @@ internal static class InvocationAdvisor
         placed ??= [];
 
         if (cards.Count == 0 || slots <= 0)
-            return new InvocationAdvice([], 0, slots);
+            return new InvocationAdvice([], 0, 0, slots);
 
         // The placed cards first, so they are always among those tried and their bits are the low ones.
         var tried = placed
@@ -245,12 +268,20 @@ internal static class InvocationAdvisor
 
             // Strictly better only, so of two equal sets the one found first stays: a subset comes before its
             // supersets, so a copy that adds nothing is left out.
-            if (candidate.Value > best.Value)
+            if (IsBetter(candidate, best))
                 best = candidate;
         }
 
-        return new InvocationAdvice(PicksOf(best.Groups, settings, placed), best.Value, slots);
+        return new InvocationAdvice(PicksOf(best.Groups, settings, placed), best.Value, best.MustTake, slots);
     }
+
+    /// <summary>
+    /// Whether an invocation beats another: it claims more Must take weight, or as much and is worth more. Equal is
+    /// not better.
+    /// </summary>
+    private static bool IsBetter((int Value, int MustTake, List<FateGroup> Groups) candidate,
+        (int Value, int MustTake, List<FateGroup> Groups) best) =>
+        candidate.MustTake != best.MustTake ? candidate.MustTake > best.MustTake : candidate.Value > best.Value;
 
     /// <summary>
     /// The most the Must take rewards can hold (FateValues.MustTakeValue) in an invocation of at most slots of the
@@ -288,24 +319,25 @@ internal static class InvocationAdvisor
     }
 
     /// <summary>
-    /// The chosen cards' value and their Fates, each with its copies in placing order: the placed copies first, in slot
-    /// order, as in the game; the rest in whichever order makes the invocation worth the most, every combination tried
-    /// (with three slots, one Fate at most has more than one copy, so six orders at most).
+    /// The chosen cards' value, the Must take weight they claim, and their Fates, each with its copies in placing
+    /// order: the placed copies first, in slot order, as in the game; the rest in whichever order is best (IsBetter),
+    /// every combination tried (with three slots, one Fate at most has more than one copy, so six orders at most).
     /// </summary>
-    private static (int Value, List<FateGroup> Groups) ValueOf(List<FateCard> chosen, AutoAugurySettings settings,
-        IReadOnlyList<FateCard> placed)
+    private static (int Value, int MustTake, List<FateGroup> Groups) ValueOf(List<FateCard> chosen,
+        AutoAugurySettings settings, IReadOnlyList<FateCard> placed)
     {
         var orders = GroupsOf(chosen).Select(g => PlacingOrdersOf(g, placed)).ToList();
         var choice = new int[orders.Count];
-        (int Value, List<FateGroup> Groups) best = (int.MinValue, null);
+        (int Value, int MustTake, List<FateGroup> Groups) best = (int.MinValue, int.MinValue, null);
 
         while (true)
         {
             var groups = orders.Select((o, i) => new FateGroup(o[choice[i]])).ToList();
-            var value = FateValues.InvocationValue(groups, settings);
+            var candidate = (FateValues.InvocationValue(groups, settings),
+                FateValues.ClaimedMustTakeValue(groups, settings), groups);
 
-            if (value > best.Value)
-                best = (value, groups);
+            if (IsBetter(candidate, best))
+                best = candidate;
 
             // The next combination of first copies, as an odometer; done when it wraps.
             var digit = 0;

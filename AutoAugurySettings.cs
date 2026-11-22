@@ -138,7 +138,8 @@ public class RewardSettings
     /// <summary>
     /// The Must take marks the player changed, by family Id: true marks a family Must take, false clears a default
     /// mark; the rest are RewardFamilies.MustTakeByDefault. A Must take reward decides the pick before the weights do
-    /// (MustTakeRule) and is framed purple on its card. A mark equal to its default is removed rather than kept.
+    /// (FateScoring.BestOf), comes first in the boss advice (InvocationAdvisor), and is framed purple on its card. A
+    /// mark equal to its default is removed rather than kept.
     /// </summary>
     [IgnoreMenu]
     public Dictionary<string, bool> MustTake { get; set; } = new();

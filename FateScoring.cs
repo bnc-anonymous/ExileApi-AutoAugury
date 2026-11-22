@@ -7,7 +7,11 @@ namespace AutoAugury;
 /// <summary>One offered card's score and its parts, for the overlay.</summary>
 /// <param name="Card">The offered card.</param>
 /// <param name="Total">Gain plus Potential, rounded.</param>
-/// <param name="Gain">What adding the card adds to the best invocation now (InvocationAdvisor).</param>
+/// <param name="Gain">
+/// What adding the card adds to the best invocation now (InvocationAdvisor), by the weights. Below zero for a card
+/// that lets the invocation claim more of a Must take reward at the cost of other rewards: the boss advice puts the
+/// Must take rewards first.
+/// </param>
 /// <param name="Potential">
 /// The change in the collection's copy potential (CopyPotential) from adding the card: below zero for a card that
 /// pairs a held Fate now (the chance of pairing it later is used up), above zero for a new Fate that could be paired.
@@ -56,7 +60,8 @@ internal sealed record FateScore(FateCard Card, int Total, int Gain, double Pote
 /// that could still pair later, nor for pairing the stronger card later.
 ///
 /// Must take rewards come first (BestOf): the score is still written, but the card framed as best is chosen by the
-/// Must take rule whenever an offered card touches a Must take reward.
+/// Must take rule whenever an offered card touches a Must take reward. The best invocation puts them first too
+/// (InvocationAdvisor), as the boss advice will, so the score is what the boss would pay by the weights.
 /// </summary>
 internal static class FateScoring
 {
