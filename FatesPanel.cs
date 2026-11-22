@@ -53,8 +53,9 @@ internal sealed record FateCardReward(string Text, AuguryReward Reward, int Copi
 /// active. Every card read active while choosing, and every slot card at the boss.
 /// </param>
 /// <param name="Selected">
-/// Whether the typed window says the card is selected (AuguryCardElement.IsSelected), as an offered card clicked and
-/// not yet confirmed is taken to be; false when read from the element tree, which has no such flag. Not yet measured.
+/// Whether the typed window says the card is selected (AuguryCardElement.IsSelected): an offered card clicked and not
+/// yet confirmed (dump of 2026-11-22 21:15:36: the one clicked of three read selected, the others not); false when
+/// read from the element tree, which has no such flag.
 /// </param>
 internal sealed record FateCard(string Name, AuguryFate Fate, int? Tier, RectangleF Rect,
     IReadOnlyList<FateCardReward> Rewards, bool Placed = false, bool Selected = false);
