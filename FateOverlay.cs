@@ -163,12 +163,14 @@ internal static class FateOverlay
     /// is free, the advice's next while two copies of one Fate are still to place), green, with what placing it adds
     /// above it ("+15", "+40 pair", "+45 triple"). A Fate's second or third copy was framed purple until 2026-11-19,
     /// when purple became the Must take rewards' alone (the user). Framing every card while the order was free was
-    /// tried and dropped as more confusing. Writes one line to the left of the confirm
-    /// button: what each pick adds in placing order, as placed so far ("weights: 15 + 15 + 5 = 35"), with "(any order)"
-    /// when no two picks are copies of one Fate. When the placed cards allow less than the best invocation, a red line
-    /// under it says how much and why: "wrong order" when copies of one Fate went in the wrong order, "not the best
-    /// Fates" when a placed card is not among them; followed by "must take" when what they lose is Must take weight
-    /// ("not the best Fates: -100 must take"; InvocationGuide.MustTakeLost).
+    /// tried and dropped as more confusing. Writes one line under the confirm button, centred on it: what each pick
+    /// adds in placing order, as placed so far ("weights: 15 + 15 + 5 = 35"), with "(any order)" when no two picks are
+    /// copies of one Fate. It was right-aligned to the button's left until 2026-11-22, where it covered the game's Fate
+    /// counter ("4/4", [2,5] at 1022,745 145x37 beside the button at 1170,745 221x52, dump of 2026-11-19 22:37:09; the
+    /// user); under the button is free down to the collection row (y 797 to 849 there). When the placed cards allow
+    /// less than the best invocation, a red line under it says how much and why: "wrong order" when copies of one Fate
+    /// went in the wrong order, "not the best Fates" when a placed card is not among them; followed by "must take"
+    /// when what they lose is Must take weight ("not the best Fates: -100 must take"; InvocationGuide.MustTakeLost).
     /// </summary>
     public static void DrawGuide(Graphics graphics, InvocationGuide guide, FatesPanelState state)
     {
@@ -196,7 +198,7 @@ internal static class FateOverlay
               (guide.MustTakeLost ? " must take" : "")
             : null;
 
-        // Right-aligned to the left of the confirm button, centred on it; under the slots when it cannot be read.
+        // Under the confirm button, centred on it; under the slots when it cannot be read.
         Vector2 at;
         FontAlign align;
 
@@ -204,8 +206,8 @@ internal static class FateOverlay
         {
             var button = state.ConfirmButton;
 
-            at = new Vector2(button.X - 8f, button.Y + button.Height / 2f - lineHeight / 2f);
-            align = FontAlign.Right;
+            at = new Vector2(button.X + button.Width / 2f, button.Y + button.Height + 4f);
+            align = FontAlign.Center;
         }
         else if (state.TopRowSlots.Count > 0)
         {

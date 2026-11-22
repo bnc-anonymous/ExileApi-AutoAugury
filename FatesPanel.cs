@@ -411,7 +411,7 @@ internal sealed class FatesPanel
     /// <summary>
     /// The confirm button: the body's visible child whose own child 0 reads "confirm", the button's label in the
     /// English client; failing that, the visible child shaped as the button is (IsButtonShaped), whatever the label's
-    /// language. Null when none is, and the invocation guide's line goes under the slots instead of beside the button.
+    /// language. Null when none is, and the invocation guide's line goes under the slots instead of under the button.
     /// </summary>
     private static Element ConfirmButtonOf(Element body)
     {
