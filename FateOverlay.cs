@@ -108,18 +108,18 @@ internal static class FateOverlay
     }
 
     /// <summary>
-    /// Frames in purple each Must take reward icon (RewardSettings.IsMustTake) on a visible card, offered or collected,
-    /// lifted with a hovered card's content as DrawRewardsWithoutWeight's frames are. Drawn whatever the Display
-    /// settings.
+    /// Frames in purple each Must take reward icon (RewardSettings.IsMustTake) on a visible card, offered or collected
+    /// and not in a slot, lifted with a hovered card's content as DrawRewardsWithoutWeight's frames are. Drawn
+    /// whatever the Display settings.
     /// </summary>
     public static void DrawMustTakeRewards(Graphics graphics, FatesPanelState state, RewardSettings rewards) =>
         DrawRewardFrames(graphics, state, r => r.Reward != null && rewards.IsMustTake(r.Reward.Family),
             MustTakeColour);
 
     /// <summary>
-    /// Frames in red each reward icon on a visible card, offered or collected, that counts nothing for want of a
-    /// weight (NewRewardRegistry.LacksWeight): a reward the catalogue does not have, until the player sets its weight
-    /// in the reward table. So a patch's new reward stands out on its card as well as in the message under the cursor
+    /// Frames in red each reward icon on a visible card, offered or collected and not in a slot, that counts nothing
+    /// for want of a weight (NewRewardRegistry.LacksWeight): a reward the catalogue does not have, until the player
+    /// sets its weight in the reward table. So a patch's new reward stands out on its card as well as in the message under the cursor
     /// (CatalogueWarnings). Drawn whatever the Display settings, as a warning.
     ///
     /// The icons are read where they rest (FateCardReward.Rect); while the mouse is over a card's rectangle the game
@@ -131,7 +131,9 @@ internal static class FateOverlay
 
     /// <summary>
     /// Frames each reward icon the test picks, RewardFrameMargin off the icon, lifted by the hover lift while the
-    /// mouse is over its card's rectangle.
+    /// mouse is over its card's rectangle. A collection card in an invocation slot (FateCard.Placed) gets none: the
+    /// game draws its place in the row empty, though its elements still read visible with their icons (dump of
+    /// 2026-11-22 20:27:46: Butcher greyed in a slot, its Gold icon at 1083,1286 framed purple over nothing; the user).
     /// </summary>
     private static void DrawRewardFrames(Graphics graphics, FatesPanelState state, Func<FateCardReward, bool> framed,
         Color colour)
@@ -140,6 +142,9 @@ internal static class FateOverlay
 
         foreach (var card in state.Offered.Concat(state.Collection))
         {
+            if (card.Placed)
+                continue;
+
             var cardRect = card.Rect;
             var hovered = mouse.X >= cardRect.Left && mouse.X <= cardRect.Right && mouse.Y >= cardRect.Top &&
                           mouse.Y <= cardRect.Bottom;
