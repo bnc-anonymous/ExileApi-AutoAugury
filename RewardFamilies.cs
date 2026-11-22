@@ -79,7 +79,7 @@ internal static class RewardFamilies
     /// </summary>
     internal static string LabelOf(string description)
     {
-        var lines = (description ?? "").Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var lines = LinesOf(description);
         var first = lines.Length > 0 ? lines[0].Trim() : "";
 
         foreach (var lead in new[]
@@ -102,6 +102,21 @@ internal static class RewardFamilies
         var have = modifier.IndexOf("will have ", StringComparison.Ordinal);
 
         return have >= 0 ? $"{first} ({modifier[(have + "will have ".Length)..]})" : first;
+    }
+
+    /// <summary>
+    /// A reward text's lines, the drop line ("Empowered Monster will drop ...") first and the rest in order. Two
+    /// rewards hold their lines the other way round in the game's table (MaceTransformPhysical, SceptreTransformMana:
+    /// "Maces dropped by Empowered Monster will have a Physical modifier" first; export of 2026-11-20), which made
+    /// their labels the whole modifier sentence (the user's dump of 2026-11-22 19:40:47).
+    /// </summary>
+    internal static string[] LinesOf(string description)
+    {
+        var lines = (description ?? "").Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var drop = Array.FindIndex(lines,
+            static l => l.TrimStart().StartsWith("Empowered Monster ", StringComparison.Ordinal));
+
+        return drop <= 0 ? lines : [lines[drop], .. lines.Where((_, i) => i != drop)];
     }
 
     private static string CategoryOf(string family)

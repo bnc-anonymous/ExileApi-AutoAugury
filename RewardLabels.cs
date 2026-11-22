@@ -73,6 +73,18 @@ internal static class RewardLabels
         ["Weapons"] = "Wep",
         ["Armour"] = "Arm",
         ["Fishing Rod"] = "Rod",
+
+        // The labels over 16 characters in the export of 2026-11-20 ("Valuable Unique Jewellery Item"), shortened in
+        // the legend's form; "+" for Valuable.
+        ["Unique Weapon"] = "Unique Wep",
+        ["Valuable Unique Weapon"] = "Unique Wep+",
+        ["Unique Armour"] = "Unique Arm",
+        ["Valuable Unique Armour"] = "Unique Arm+",
+        ["Unique Jewellery Item"] = "Unique Jwl",
+        ["Valuable Unique Jewellery Item"] = "Unique Jwl+",
+        ["Dreadmaidens' Sacrament"] = "Sacrament",
+        ["Gems, some of which will be maximum Quality"] = "Gem:MaxQ",
+        ["Orbs of Annulment"] = "Annul",
     };
 
     /// <summary>The modifier a drop will have, by the phrases the panel uses.</summary>
@@ -104,7 +116,7 @@ internal static class RewardLabels
     /// </summary>
     public static string Of(string description)
     {
-        var lines = (description ?? "").Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var lines = RewardFamilies.LinesOf(description);
         var first = Shorten(lines.Length > 0 ? lines[0] : "");
         var (item, inline) = ItemOf(first);
         var modifier = inline.Length > 0 ? inline : ModifierOf(lines);
@@ -112,8 +124,18 @@ internal static class RewardLabels
         if (item.Length == 0)
             return "";
 
-        return modifier.Length == 0 ? item : $"{item}:{modifier}";
+        return Capped(modifier.Length == 0 ? item : $"{item}:{modifier}");
     }
+
+    /// <summary>
+    /// The most characters a label keeps: longer than every catalogue reward's label (15, "Hinekora's Lock"), so it
+    /// cuts only a text the legend cannot shorten, such as a learned reward's in another language. Chosen.
+    /// </summary>
+    private const int MostLabelLength = 16;
+
+    /// <summary>A label cut to MostLabelLength, a cut one ending in ".".</summary>
+    private static string Capped(string label) =>
+        label.Length <= MostLabelLength ? label : label[..(MostLabelLength - 1)].TrimEnd() + ".";
 
     /// <summary>The labels for a card's rewards, in icon order, joined for one line.</summary>
     public static string Join(IEnumerable<string> labels)
