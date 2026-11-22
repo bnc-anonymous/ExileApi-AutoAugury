@@ -93,7 +93,7 @@ public class AutoAugury : BaseSettingsPlugin<AutoAugurySettings>
         bridge.SaveMethod(PluginBridgeAdvice.InterfaceVersionMethod,
             (Func<int>)(static () => PluginBridgeAdvice.InterfaceVersion));
         bridge.SaveMethod(PluginBridgeAdvice.AdviceMethod,
-            (Func<(bool Ready, bool Invoking, string Fate, RectangleF CardRect, RectangleF ConfirmRect)>)(() =>
+            (Func<(bool Ready, bool AtBoss, string Fate, RectangleF CardRect, RectangleF ConfirmRect)>)(() =>
                 PluginBridgeAdvice.Of(Settings.Enable.Value, _panelState, _scores, _guide)));
         bridge.SaveMethod(PluginBridgeAdvice.OrderMethod,
             (Func<IReadOnlyList<(string Fate, RectangleF CardRect, bool Selected)>>)(() =>

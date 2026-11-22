@@ -20,9 +20,9 @@ namespace AutoAugury;
 ///   the boss when no Fate is worth a slot: so an empty list says there is nothing to place, where a list all selected
 ///   says to confirm. The collection's cards keep their places when one is placed (greyed in place, dump of 2026-11-22
 ///   20:27:46), so the rectangles hold while the list is clicked through.
-/// - "AutoAugury.Advice": Func&lt;(bool Ready, bool Invoking, string Fate, RectangleF CardRect, RectangleF
+/// - "AutoAugury.Advice": Func&lt;(bool Ready, bool AtBoss, string Fate, RectangleF CardRect, RectangleF
 ///   ConfirmRect)&gt;, the next click alone. Ready: the plugin is on and the panel open with advice (an offered card
-///   read and scored while choosing, or at the boss); false otherwise, the rest then empty. Invoking: false while
+///   read and scored while choosing, or at the boss); false otherwise, the rest then empty. AtBoss: false while
 ///   choosing a Cauldron's Fate, true at the boss. Fate and CardRect: the first card of Order not selected, which is
 ///   the card the overlay frames; "" and empty when every card is selected or there is none, and then only
 ///   ConfirmRect, the confirm button, is left.
@@ -54,7 +54,7 @@ internal static class PluginBridgeAdvice
     public const string OrderMethod = "AutoAugury.Order";
 
     /// <summary>The advice when there is none: not ready, everything empty.</summary>
-    private static readonly (bool Ready, bool Invoking, string Fate, RectangleF CardRect, RectangleF ConfirmRect)
+    private static readonly (bool Ready, bool AtBoss, string Fate, RectangleF CardRect, RectangleF ConfirmRect)
         NoAdvice = (false, false, "", default, default);
 
     /// <summary>
@@ -91,7 +91,7 @@ internal static class PluginBridgeAdvice
     }
 
     /// <summary>The next click: the first card of OrderOf not selected, and the confirm button.</summary>
-    internal static (bool Ready, bool Invoking, string Fate, RectangleF CardRect, RectangleF ConfirmRect) Of(
+    internal static (bool Ready, bool AtBoss, string Fate, RectangleF CardRect, RectangleF ConfirmRect) Of(
         bool enabled, FatesPanelState state, IReadOnlyList<FateScore> scores, InvocationGuide guide)
     {
         if (!enabled || state == null || !state.Visible || !state.ChoosingFate && !state.InvokingFates)
