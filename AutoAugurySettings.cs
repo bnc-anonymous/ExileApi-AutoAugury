@@ -267,10 +267,11 @@ public class DisplaySettings
 
     /// <summary>
     /// Whether the Cauldron whose choice waits is framed on the large map in the overlay's yellow: the one you can
-    /// pick from now, as opposed to the ones still to come.
+    /// pick from now, as opposed to the ones still to come. Off until the player turns it on, as are the world marker
+    /// and the reward labels, so the merge of 2026-11-22 changed nothing a player sees by default.
     /// </summary>
     [Menu("Mark owed Cauldron icon")]
-    public ToggleNode MarkOwedIcon { get; set; } = new(true);
+    public ToggleNode MarkOwedIcon { get; set; } = new(false);
 
     /// <summary>
     /// Whether the Cauldron whose choice waits is also marked in the world: a ring on the ground at its base, a beam
@@ -278,7 +279,7 @@ public class DisplaySettings
     /// at it. See CauldronWorldMarker.
     /// </summary>
     [Menu("Mark owed Cauldron in the world")]
-    public ToggleNode MarkOwedInWorld { get; set; } = new(true);
+    public ToggleNode MarkOwedInWorld { get; set; } = new(false);
 
     /// <summary>The heading the world marker's controls are drawn under.</summary>
     [JsonIgnore]
@@ -325,7 +326,7 @@ public class DisplaySettings
     /// FateOverlay.DrawRewardLabels and DrawSummaryLegend.
     /// </summary>
     [Menu("Label rewards")]
-    public ToggleNode LabelRewards { get; set; } = new(true);
+    public ToggleNode LabelRewards { get; set; } = new(false);
 }
 
 public class DebugSettings
