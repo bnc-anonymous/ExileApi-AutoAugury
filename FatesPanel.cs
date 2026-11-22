@@ -165,19 +165,13 @@ internal sealed class FatesPanel
 {
     /// <summary>
     /// How often the panel is searched for among IngameUi's children while neither the remembered panel nor the typed
-    /// window answers, in ms, with no Cauldron near: a search reads every child's title, and the panel may not exist
-    /// until a Cauldron is first opened. Chosen; the user's (2026-11-22), who asked for the most performant way.
+    /// window answers, in ms. Chosen. Only a fallback: the typed window, tried on every read, is the panel while it is
+    /// open (dumps of 2026-11-22 20:43:47 to 20:44:24: closed, AuguryFateWindow read address 0 while the search found
+    /// the hidden panel at 0x22FC5FF3610; open, the window read 0x22FC5FF3610, "same element: True"), so the panel is
+    /// found within a read of opening without a search. A 165 ms search near a Cauldron was tried and dropped as not
+    /// needed (the user). Once found, the panel is read every 100 ms (AutoAugury.PanelReadIntervalMs).
     /// </summary>
-    private const int FarLookIntervalMs = 1000;
-
-    /// <summary>
-    /// The search's interval while a Cauldron not yet picked from is near (CauldronTracker.CauldronNear), in ms: the
-    /// panel opens there, and the search starts over after every area change (Forget), so the first Cauldron opened in
-    /// a map waited up to a second for its scores and frames when the search ran every 1000 ms. The user's (165 ms).
-    /// The typed window is tried on every read whatever the interval; once found, the panel is read every 100 ms
-    /// (AutoAugury.PanelReadIntervalMs).
-    /// </summary>
-    private const int NearLookIntervalMs = 165;
+    private const int LookIntervalMs = 1000;
 
     /// <summary>The most text read; Element.Text stops at about 250 characters, short of a Fate's full text.</summary>
     private const int MostTextLength = 4096;
@@ -212,12 +206,9 @@ internal sealed class FatesPanel
     public void Forget() => _panel = null;
 
     /// <param name="forceElementTree">Read the cards from the element tree even where the typed window reads.</param>
-    /// <param name="cauldronNear">
-    /// Whether a Cauldron not yet picked from is near, so the search, when needed, runs every NearLookIntervalMs.
-    /// </param>
-    public FatesPanelState Read(GameController gc, bool forceElementTree = false, bool cauldronNear = false)
+    public FatesPanelState Read(GameController gc, bool forceElementTree = false)
     {
-        var panel = PanelOf(gc, cauldronNear);
+        var panel = PanelOf(gc);
 
         if (panel == null || !Safe.Read(panel, static p => p.IsVisible, false))
             return FatesPanelState.Closed;
@@ -561,12 +552,11 @@ internal sealed class FatesPanel
     /// <summary>
     /// The panel: the one found before while it still has the title; else ExileCore's typed window
     /// (IngameUi.AuguryFateWindow) when its own title reads as the panel's, so no search is needed; else a search
-    /// among IngameUi's children, every FarLookIntervalMs, or NearLookIntervalMs while a Cauldron is near. The title
-    /// check is what makes the typed window the panel, so were it some other element the search would answer as
-    /// before. Whether it is the same element as the one the search finds is written in the dump
-    /// (DescribeWindowAndSearch).
+    /// among IngameUi's children, every LookIntervalMs. The title check is what makes the typed window the panel, so
+    /// were it some other element (after a patch, say) the search would answer as before. Whether it is the same
+    /// element as the one the search finds is written in the dump (DescribeWindowAndSearch).
     /// </summary>
-    private Element PanelOf(GameController gc, bool cauldronNear)
+    private Element PanelOf(GameController gc)
     {
         if (_panel != null && IsFatesPanel(_panel))
             return _panel;
@@ -580,8 +570,7 @@ internal sealed class FatesPanel
             return _panel;
         }
 
-        if (_sinceLook.IsRunning &&
-            _sinceLook.ElapsedMilliseconds < (cauldronNear ? NearLookIntervalMs : FarLookIntervalMs))
+        if (_sinceLook.IsRunning && _sinceLook.ElapsedMilliseconds < LookIntervalMs)
             return null;
 
         _sinceLook.Restart();

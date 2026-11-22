@@ -236,17 +236,6 @@ internal sealed class CauldronTracker
     /// <summary>The Cauldrons as of the last read, in a list replaced on each read, so safe to draw from.</summary>
     public IReadOnlyList<TrackedCauldron> Cauldrons => _published;
 
-    /// <summary>
-    /// How near a Cauldron counts as near for CauldronNear, in grid units. Chosen: a Cauldron's panel was open with it
-    /// 23 away (2026-11-22 20:21:34), and a little further gives the panel search time to speed up before arriving.
-    /// </summary>
-    private const float NearDistance = 80f;
-
-    /// <summary>
-    /// Whether a Cauldron not yet picked from is within NearDistance as of the last read, where its Fates panel may
-    /// open (FatesPanel searches for the panel more often then).
-    /// </summary>
-    public bool CauldronNear => _published.Any(static c => c.Stage != CauldronStage.Done && c.Distance <= NearDistance);
 
     /// <summary>
     /// The Cauldron icons of the server list not tracked since the area was entered, for the dump: "id 1071 grid
