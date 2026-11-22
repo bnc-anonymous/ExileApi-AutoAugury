@@ -164,10 +164,13 @@ internal sealed record FateCounter(int Collected, int InArea)
 internal sealed class FatesPanel
 {
     /// <summary>
-    /// How often the panel is looked for among IngameUi's children while it has not been found, in ms. Chosen: the
-    /// panel may not exist until a Cauldron is first opened, and looking means reading every child's title.
+    /// How often the panel is looked for among IngameUi's children while it has not been found, in ms: 165, the
+    /// user's (2026-11-22; 1000 before), since the look starts over after every area change (Forget), so the first
+    /// Cauldron opened in a map waited up to a second for its scores and frames. The panel may not exist until a
+    /// Cauldron is first opened, and looking means reading every child's title, so it runs about six times a second
+    /// whenever the panel is not found. Once found, the panel is read every 100 ms (AutoAugury.PanelReadIntervalMs).
     /// </summary>
-    private const int LookIntervalMs = 1000;
+    private const int LookIntervalMs = 165;
 
     /// <summary>The most text read; Element.Text stops at about 250 characters, short of a Fate's full text.</summary>
     private const int MostTextLength = 4096;
